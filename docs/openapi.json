@@ -1,0 +1,406 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Padronização de logradouros CNEFE",
+    "description": "Busca em UF → município → logradouro. Número apenas formatado. Cobertura piloto e confiança explícitas; não valida a existência de imóveis.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/saude": {
+      "get": {
+        "tags": [
+          "operação"
+        ],
+        "summary": "Health",
+        "operationId": "health_saude_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/prontidao": {
+      "get": {
+        "tags": [
+          "operação"
+        ],
+        "summary": "Readiness",
+        "operationId": "readiness_prontidao_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/padronizar": {
+      "post": {
+        "tags": [
+          "padronização"
+        ],
+        "summary": "Standardize",
+        "operationId": "standardize_v1_padronizar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardizationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddressInput": {
+        "properties": {
+          "uf": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 2,
+            "title": "Uf"
+          },
+          "municipio": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Municipio"
+          },
+          "logradouro": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Logradouro"
+          },
+          "bairro": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bairro"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
+          },
+          "cep": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cep"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "uf",
+          "municipio",
+          "logradouro"
+        ],
+        "title": "AddressInput",
+        "example": {
+          "logradouro": "R. Dr. José Bonifácio",
+          "municipio": "Araçatuba",
+          "numero": " 0012  a ",
+          "uf": "SP"
+        }
+      },
+      "Candidate": {
+        "properties": {
+          "uf": {
+            "type": "string",
+            "title": "Uf"
+          },
+          "municipio": {
+            "type": "string",
+            "title": "Municipio"
+          },
+          "distrito": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distrito"
+          },
+          "subdistrito": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subdistrito"
+          },
+          "bairro": {
+            "type": "string",
+            "title": "Bairro"
+          },
+          "tipo_logradouro": {
+            "type": "string",
+            "title": "Tipo Logradouro"
+          },
+          "titulo_logradouro": {
+            "type": "string",
+            "title": "Titulo Logradouro"
+          },
+          "nome_logradouro": {
+            "type": "string",
+            "title": "Nome Logradouro"
+          },
+          "logradouro": {
+            "type": "string",
+            "title": "Logradouro"
+          },
+          "correspondencias": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Correspondencias"
+          },
+          "origem_campos": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Origem Campos"
+          },
+          "score_ordenacao": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score Ordenacao"
+          },
+          "probabilidade": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probabilidade"
+          },
+          "baixa_confianca": {
+            "type": "boolean",
+            "title": "Baixa Confianca"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uf",
+          "municipio",
+          "distrito",
+          "subdistrito",
+          "bairro",
+          "tipo_logradouro",
+          "titulo_logradouro",
+          "nome_logradouro",
+          "logradouro",
+          "correspondencias",
+          "origem_campos",
+          "score_ordenacao",
+          "baixa_confianca",
+          "avisos"
+        ],
+        "title": "Candidate"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "StandardizationResponse": {
+        "properties": {
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "correspondencia_exata_logradouro",
+              "candidatos",
+              "sem_resultados",
+              "fora_cobertura"
+            ],
+            "title": "Situacao"
+          },
+          "numero_formatado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Formatado"
+          },
+          "tratamento_numero": {
+            "type": "string",
+            "enum": [
+              "apenas_formatado",
+              "nao_informado"
+            ],
+            "title": "Tratamento Numero"
+          },
+          "candidatos": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "type": "array",
+            "title": "Candidatos"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "versoes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Versoes"
+          },
+          "cobertura": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cobertura"
+          }
+        },
+        "type": "object",
+        "required": [
+          "situacao",
+          "numero_formatado",
+          "tratamento_numero",
+          "candidatos",
+          "avisos",
+          "versoes",
+          "cobertura"
+        ],
+        "title": "StandardizationResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

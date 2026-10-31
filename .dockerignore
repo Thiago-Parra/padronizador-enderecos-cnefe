@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!pyproject.toml
+!requirements-runtime.lock
+!src/
+!src/**
+**/__pycache__
+**/*.egg-info

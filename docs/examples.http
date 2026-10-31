@@ -1,0 +1,26 @@
+### Igualdade literal; duas localizações de RUA BRASIL são preservadas.
+POST http://127.0.0.1:7860/v1/padronizar
+Content-Type: application/json
+
+{"uf":"SP","municipio":"Araçatuba","logradouro":"RUA BRASIL","numero":" 001 a "}
+
+### Aproximação por abreviação, com evidência auxiliar.
+POST http://127.0.0.1:7860/v1/padronizar
+Content-Type: application/json
+
+{"uf":"sp","municipio":"aracatuba","logradouro":"R. Brasil","bairro":"CENTRO"}
+
+### Município existente na DTB, fora do piloto.
+POST http://127.0.0.1:7860/v1/padronizar
+Content-Type: application/json
+
+{"uf":"SP","municipio":"São Paulo","logradouro":"RUA BRASIL"}
+
+### A referência não contém busca por número; zeros iniciais são preservados.
+POST http://127.0.0.1:7860/v1/padronizar
+Content-Type: application/json
+
+{"uf":"SP","municipio":"Araçatuba","logradouro":"R. Brasil","numero":"0002 / b"}
+
+### Prontidão, distinta de saúde do processo.
+GET http://127.0.0.1:7860/prontidao

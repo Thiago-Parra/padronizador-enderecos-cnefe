@@ -1,0 +1,15 @@
+{
+  "versao": "1",
+  "mapa": {
+    "R": ["RUA"], "R.": ["RUA"], "AV": ["AVENIDA"], "AV.": ["AVENIDA"],
+    "AL": ["ALAMEDA"], "AL.": ["ALAMEDA"], "TV": ["TRAVESSA"], "TV.": ["TRAVESSA"],
+    "EST": ["ESTRADA"], "EST.": ["ESTRADA"], "ROD": ["RODOVIA"], "ROD.": ["RODOVIA"],
+    "PCA": ["PRACA"], "PÇA": ["PRACA"], "DR": ["DOUTOR"], "DR.": ["DOUTOR"],
+    "DRA": ["DOUTORA"], "DRA.": ["DOUTORA"], "PROF": ["PROFESSOR", "PROFESSORA"],
+    "PROF.": ["PROFESSOR", "PROFESSORA"], "PRES": ["PRESIDENTE"], "PRES.": ["PRESIDENTE"],
+    "CEL": ["CORONEL"], "CEL.": ["CORONEL"], "STA": ["SANTA"], "STA.": ["SANTA"],
+    "STO": ["SANTO"], "STO.": ["SANTO"], "S": ["SAO", "SANTO", "SANTA"],
+    "S.": ["SAO", "SANTO", "SANTA"]
+  }
+}
+
