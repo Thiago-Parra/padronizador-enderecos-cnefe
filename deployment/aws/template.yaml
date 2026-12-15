@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: API nacional CNEFE em imagem privada com Function URL protegida por IAM
+Parameters:
+  ImageUri:
+    Type: String
+    AllowedPattern: '.+@sha256:[a-f0-9]{64}'
+  Memory:
+    Type: Number
+    Default: 3008
+    MinValue: 2048
+    MaxValue: 10240
+  Concurrency:
+    Description: Use 0 para compartilhar a cota regional sem reservar execucoes
+    Type: Number
+    Default: 0
+    AllowedValues: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+Conditions:
+  ReserveConcurrency: !Not [!Equals [!Ref Concurrency, '0']]
+Resources:
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-api'
+      RetentionInDays: 7
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: LogOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+  Api:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-api'
+      PackageType: Image
+      Code:
+        ImageUri: !Ref ImageUri
+      Architectures: [x86_64]
+      Role: !GetAtt ExecutionRole.Arn
+      MemorySize: !Ref Memory
+      Environment:
+        Variables:
+          CNEFE_CACHE_SIZE: '27'
+          CNEFE_PRELOAD: 'true'
+      Timeout: 240
+      # Enviar zero ao Lambda bloquearia todas as invocações. Omita a propriedade.
+      ReservedConcurrentExecutions: !If [ReserveConcurrency, !Ref Concurrency, !Ref 'AWS::NoValue']
+  Url:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: AWS_IAM
+      TargetFunctionArn: !GetAtt Api.Arn
+  InvokePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: lambda:InvokeFunctionUrl
+            Resource: !GetAtt Api.Arn
+            Condition:
+              StringEquals:
+                lambda:FunctionUrlAuthType: AWS_IAM
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !GetAtt Api.Arn
+            Condition:
+              Bool:
+                lambda:InvokedViaFunctionUrl: 'true'
+Outputs:
+  Endpoint:
+    Value: !GetAtt Url.FunctionUrl
+  ClientPolicy:
+    Value: !Ref InvokePolicy

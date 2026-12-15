@@ -8,6 +8,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from address_standardizer.artifacts import sha256, write_manifest
+from address_standardizer.features import longest_postcode_prefix
 from address_standardizer.schemas import AddressInput
 from address_standardizer.search import SearchEngine
 
@@ -86,3 +87,12 @@ def test_startup_error_never_leaves_ready():
     # Simula falha após a atribuição do motor, antes de concluir a inicialização.
     with TestClient(create_app(SimpleNamespace())) as client:
         assert client.get("/prontidao").status_code == 503
+
+
+def test_longest_postcode_prefix():
+    assert longest_postcode_prefix("16011-312", ["26011312", "16012300"]) == 4
+    assert longest_postcode_prefix("16011-312", ["16012300", "16011319"]) == 7
+    assert longest_postcode_prefix("16011-312", ["16011312"]) == 8
+    assert longest_postcode_prefix("01001-000", ["01001900"]) == 5
+    assert longest_postcode_prefix(None, ["16011312"]) == 0
+    assert longest_postcode_prefix("16011312", []) == 0

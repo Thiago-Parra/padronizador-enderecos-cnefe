@@ -1,0 +1,7 @@
+# A revisão C fornece a referência exata, os modelos e as matrizes municipais.
+ARG BASE_IMAGE=cnefe-lambda:partition-c
+FROM ${BASE_IMAGE}
+COPY src /app/src
+ENV PYTHONPATH=/app/src
+COPY --from=records / /opt/national/
+RUN python -m address_standardizer.runtime

@@ -1,0 +1,7 @@
+# Atualização de código sobre a mesma referência e dependências já publicadas.
+# O build completo usa Dockerfile. Este caminho reaproveita as camadas nacionais.
+ARG BASE_IMAGE=cnefe-lambda:local
+FROM ${BASE_IMAGE}
+COPY src /app/src
+ENV PYTHONPATH=/app/src CNEFE_PRELOAD=true CNEFE_CACHE_SIZE=27
+RUN python -m address_standardizer.runtime

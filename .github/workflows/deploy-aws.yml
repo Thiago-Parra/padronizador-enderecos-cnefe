@@ -1,0 +1,61 @@
+name: Publicar API nacional na AWS
+on:
+  workflow_dispatch:
+    inputs:
+      full_build:
+        description: Reconstruir dados e dependências no executor dedicado
+        type: boolean
+        default: false
+concurrency:
+  group: cnefe-national-aws
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+  publish:
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ fromJSON(inputs.full_build && '["self-hosted","linux","x64","cnefe"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 55
+    environment: aws
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      NATIONAL_DIR: build/national-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests==2.32.5 botocore==1.40.64
+      - if: inputs.full_build
+        run: |
+          pip install --no-deps -e .
+          pip install huggingface-hub==2.4.0 requests==2.32.5 botocore==1.40.64
+          pip install -c requirements-runtime.lock numpy scipy scikit-learn joblib
+          python deployment/aws/package.py --output "$NATIONAL_DIR-A"
+          python scripts/partition_streets.py "$NATIONAL_DIR-A" "$NATIONAL_DIR-C" C
+          python scripts/partition_streets.py "$NATIONAL_DIR-C" "$NATIONAL_DIR-layer" D
+          python scripts/partition_streets.py "$NATIONAL_DIR-C" "$NATIONAL_DIR-layer" D --assemble "$NATIONAL_DIR"
+          bash deployment/aws/build.sh
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - if: ${{ !inputs.full_build }}
+        name: Atualizar código sobre a imagem D verificada
+        run: |
+          set -euo pipefail
+          repository=$(aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" --query 'repositories[0].repositoryUri' --output text)
+          registry=${repository%%/*}
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          trap 'docker logout "$registry" >/dev/null' EXIT
+          base="$repository@sha256:580911527294430adac2919f581a55a6e77792376c61f6eb8f8edaeaf4e9a78a"
+          docker build --platform linux/amd64 --provenance=false --build-arg "BASE_IMAGE=$base" -f deployment/aws/Dockerfile.update -t cnefe-lambda:local .
+          bash deployment/aws/emulate.sh
+      - run: bash deployment/aws/deploy.sh

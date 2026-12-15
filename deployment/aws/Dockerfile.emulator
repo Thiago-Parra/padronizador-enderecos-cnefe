@@ -1,0 +1,7 @@
+ARG TEST_IMAGE=cnefe-lambda:local
+# Somente para invocações locais no emulador da AWS.
+FROM public.ecr.aws/lambda/python:3.12@sha256:84521e21fdce5bef256b1fed6cf35fac882755950e434aa3273972592b37df7c AS emulator
+FROM ${TEST_IMAGE}
+COPY --from=emulator /usr/local/bin/aws-lambda-rie /usr/local/bin/aws-lambda-rie
+ENTRYPOINT ["/usr/local/bin/aws-lambda-rie"]
+CMD ["uvicorn", "address_standardizer.api:app", "--host", "0.0.0.0", "--port", "7860", "--no-access-log"]

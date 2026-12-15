@@ -1,5 +1,5 @@
 name: Testes e qualidade
-on: [push, pull_request]
+on: [push, pull_request, workflow_call]
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -10,5 +10,6 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: pip install -c requirements-dev.lock -e '.[dev]'
-      - run: ruff check src tests scripts
+      - run: pip install -r streamlit-ui/requirements.txt
+      - run: ruff check src tests scripts deployment streamlit-ui
       - run: pytest -q

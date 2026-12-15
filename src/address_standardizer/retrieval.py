@@ -11,10 +11,19 @@ from sklearn.cluster import MiniBatchKMeans
 from sklearn.feature_extraction.text import TfidfVectorizer
 from threadpoolctl import threadpool_limits
 
-from address_standardizer.artifacts import write_json, write_manifest
+from address_standardizer.artifacts import sha256, write_json, write_manifest
+from address_standardizer.features import rank_signals
 
 ENCODER = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 STRATEGIES = ("tfidf", "embeddings", "hybrid", "clusters")
+
+
+def fuse_rankings(*orders, limit: int) -> list[int]:
+    scores: dict[int, float] = {}
+    for order in orders:
+        for rank, index in enumerate(order, start=1):
+            scores[int(index)] = scores.get(int(index), 0.0) + 1 / (60 + rank)
+    return sorted(scores, key=lambda i: (-scores[i], i))[:limit]
 
 
 def build_indexes(artifact_dir: Path) -> dict:
@@ -48,7 +57,13 @@ def build_indexes(artifact_dir: Path) -> dict:
 
 
 def build_embeddings(
-    artifact_dir: Path, *, device: str = "cpu", revision: str | None = None, batch_size: int = 32
+    artifact_dir: Path,
+    *,
+    device: str = "cpu",
+    revision: str | None = None,
+    batch_size: int = 32,
+    offline: bool = False,
+    encoder_dir: Path | None = None,
 ) -> dict:
     """Baixa uma revisão fixa e salva o encoder local, para servir sem downloads mutáveis."""
     from huggingface_hub import HfApi, snapshot_download
@@ -57,30 +72,53 @@ def build_embeddings(
     revision = revision or HfApi().model_info(ENCODER).sha
     if not revision or len(revision) != 40:
         raise ValueError("A revisão do encoder deve ser um commit completo")
-    snapshot_download(
-        ENCODER,
-        revision=revision,
-        local_dir=artifact_dir / "encoder",
-        allow_patterns=["*.json", "*.txt", "*.safetensors", "*.model"],
-        ignore_patterns=["onnx/*", "openvino/*"],
+    if not offline:
+        snapshot_download(
+            ENCODER,
+            revision=revision,
+            local_dir=artifact_dir / "encoder",
+            allow_patterns=["*.json", "*.txt", "*.safetensors", "*.model"],
+            ignore_patterns=["onnx/*", "openvino/*"],
+        )
+    model = SentenceTransformer(
+        str(encoder_dir or artifact_dir / "encoder"), device=device, local_files_only=True
     )
-    model = SentenceTransformer(str(artifact_dir / "encoder"), device=device, local_files_only=True)
     catalog = pd.read_parquet(artifact_dir / "catalog.parquet")
     texts = sorted(catalog.texto.unique())
     position = {t: i for i, t in enumerate(texts)}
-    vectors = model.encode(
-        texts,
-        batch_size=batch_size,
-        normalize_embeddings=True,
-        convert_to_numpy=True,
-        show_progress_bar=True,
+    import json
+
+    progress_file = artifact_dir / ".cache" / "embeddings-progress.json"
+    partial_file = progress_file.with_suffix(".npy")
+    progress_file.parent.mkdir(parents=True, exist_ok=True)
+    shape = (len(texts), model.get_sentence_embedding_dimension())
+    identity = {"catalogo": sha256(artifact_dir / "catalog.parquet"), "revisao": revision}
+    progress = json.loads(progress_file.read_text(encoding="utf-8")) if progress_file.exists() else {}
+    resume = progress.get("identidade") == identity and partial_file.exists()
+    offset = progress["concluidos"] if resume else 0
+    vectors = np.lib.format.open_memmap(
+        partial_file, mode="r+" if resume else "w+", dtype=np.float32, shape=shape
     )
-    np.save(artifact_dir / "vectors.npy", np.asarray(vectors, dtype=np.float32))
+    for begin in range(offset, len(texts), 1024):
+        end = min(begin + 1024, len(texts))
+        vectors[begin:end] = model.encode(
+            texts[begin:end],
+            batch_size=batch_size,
+            normalize_embeddings=True,
+            convert_to_numpy=True,
+            show_progress_bar=False,
+        )
+        vectors.flush()
+        write_json(progress_file, {"identidade": identity, "concluidos": end})
+        print(f"Embeddings: {end}/{len(texts)}", flush=True)
+    del vectors
+    partial_file.replace(artifact_dir / "vectors.npy")
+    progress_file.unlink(missing_ok=True)
     np.save(artifact_dir / "vector_positions.npy", np.array([position[t] for t in catalog.texto]))
     metadata = {
         "encoder": ENCODER,
         "revisao": revision,
-        "dimensao": int(vectors.shape[1]),
+        "dimensao": shape[1],
         "textos_unicos": len(texts),
         "normalizacao": "L2",
         "dispositivo_preparacao": device,
@@ -154,8 +192,13 @@ class Retriever:
         return sparse, dense
 
     def retrieve(
-        self, municipality: str, query: tuple, limit: int = 100, statistics: dict | None = None
-    ) -> list[tuple[int, float, float]]:
+        self,
+        municipality: str,
+        query: tuple,
+        limit: int = 100,
+        statistics: dict | None = None,
+        signals: dict | None = None,
+    ) -> list[tuple[int, float, float, list[str]]]:
         rows = self.by_municipality.get(municipality, np.array([], dtype=int))
         if not len(rows):
             return []
@@ -176,11 +219,7 @@ class Retriever:
         elif self.strategy == "hybrid":
             # União de dois conjuntos, ordenada por reciprocal rank fusion.
             # O resultado continua limitado a 100, para comparação de custo justa.
-            rrf: dict[int, float] = {}
-            for order in (lexical_order, dense_order):
-                for rank, index in enumerate(order):
-                    rrf[int(index)] = rrf.get(int(index), 0) + 1 / (60 + rank + 1)
-            selected = sorted(rrf, key=lambda i: (-rrf[i], i))[:limit]
+            selected = fuse_rankings(lexical_order, dense_order, limit=limit)
         else:
             alternatives = self.clusters[municipality]["alternativas"]
             k = min(alternatives, key=lambda x: (abs(x - self.k), x))
@@ -207,4 +246,35 @@ class Retriever:
                     ),
                 }
             )
-        return [(int(rows[i]), float(lexical_scores[i]), float(semantic_scores[i])) for i in selected]
+        lexical_members = set(lexical_order) if self.strategy in {"tfidf", "hybrid"} else set()
+        if signals is not None:
+            lex = rank_signals(lexical_scores, lexical_order, selected, positions) if lexical_members else {}
+            sem = {}
+            if self.strategy in {"hybrid", "embeddings"}:
+                sem = rank_signals(semantic_scores, dense_order, selected, positions)
+            elif self.strategy == "clusters":
+                # Só os itens dos clusters sondados foram comparados pelo encoder.
+                suborder = np.argsort(-semantic_scores[allowed], kind="stable")[:limit]
+                sub = rank_signals(semantic_scores[allowed], suborder, suborder, positions[allowed])
+                sem = {allowed[i]: v for i, v in sub.items()}
+            signals.update(
+                {int(rows[i]): (*lex.get(i, (0.0, 0.0)), *sem.get(i, (0.0, 0.0))) for i in selected}
+            )
+        dense_members = (
+            set(dense_order)
+            if self.strategy == "hybrid"
+            else (set(selected) if self.strategy in {"embeddings", "clusters"} else set())
+        )
+        return [
+            (
+                int(rows[i]),
+                float(lexical_scores[i]),
+                float(semantic_scores[i]),
+                [
+                    name
+                    for name, members in (("tfidf", lexical_members), ("embeddings", dense_members))
+                    if i in members
+                ],
+            )
+            for i in selected
+        ]

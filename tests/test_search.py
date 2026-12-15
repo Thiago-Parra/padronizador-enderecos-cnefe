@@ -153,8 +153,6 @@ def test_http_contract(client):
     [
         {"uf": "XX"},
         {"numero": 123},
-        {"cep": 12345678},
-        {"cep": "x"},
         {"municipio": " "},
         {"complemento": "APTO"},
     ],
@@ -182,3 +180,31 @@ def test_logs_exclude_addresses(client, caplog):
         LOG.removeHandler(caplog.handler)
     assert "RUA SEGREDO" not in caplog.text
     assert "consulta" in caplog.text
+
+
+def test_batch_preserves_order_and_reports_invalid_address(client):
+    address = {"uf": "SP", "municipio": "Araçatuba", "logradouro": "RUA BRASIL"}
+    item = {"id": "001", "endereco": address}
+    invalid = {"id": "002", "endereco": {**address, "cep": "inválido"}}
+    endpoint = "/v1/padronizar/lote"
+    response = client.post(endpoint, json={"enderecos": [item, invalid, {**item, "id": "003"}]})
+    assert response.status_code == 200
+    rows = response.json()
+    assert [row["id"] for row in rows] == ["001", "002", "003"]
+    individual = client.post("/v1/padronizar", json=address).json()
+    assert rows[0]["resultado"] == rows[2]["resultado"] == individual
+    assert rows[1]["erro"] is None
+    assert rows[1]["resultado"] == {**individual, "avisos": [*individual["avisos"], "cep_invalido_ignorado"]}
+    assert client.post(endpoint, json={"enderecos": [item] * 21}).status_code == 422
+
+
+@pytest.mark.parametrize("cep", ["12X", "1" * 60, 12345678, "01234-56", None, "", "  "])
+def test_bad_postcode_only_changes_warning(client, cep):
+    endpoint = "/v1/padronizar"
+    address = {"uf": "SP", "municipio": "Araçatuba", "logradouro": "RUA BARSIL"}
+    expected = client.post(endpoint, json=address).json()
+    response = client.post(endpoint, json={**address, "cep": cep})
+    assert response.status_code == 200
+    if cep is not None and str(cep).strip():
+        expected["avisos"].append("cep_invalido_ignorado")
+    assert response.json() == expected

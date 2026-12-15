@@ -1,0 +1,326 @@
+[
+  {
+    "uf": "AC",
+    "municipio": "Cruzeiro do Sul",
+    "logradouro": "ESTRADA PARANA PENTECOSTE SANTA LUZIA",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "AC",
+    "municipio": "Cruzeiro do Sul",
+    "logradouro": "ESTRADA PARANA PENTECOSTE SANTA LUZIAZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "AL",
+    "municipio": "Piranhas",
+    "logradouro": "RUA SILAS TAVARES DOS SANTOS",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "AL",
+    "municipio": "Piranhas",
+    "logradouro": "RUA SILAS TAVARES DOS SANTOSZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "AM",
+    "municipio": "Carauari",
+    "logradouro": "RUA FRANCISCO CAMPELO",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "AM",
+    "municipio": "Carauari",
+    "logradouro": "RUA FRANCISCO CAMPELOZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "AP",
+    "municipio": "Ferreira Gomes",
+    "logradouro": "AVENIDA PRESIDENTE COSTA E SILVA",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "AP",
+    "municipio": "Ferreira Gomes",
+    "logradouro": "AVENIDA PRESIDENTE COSTA E SILVAZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "BA",
+    "municipio": "Paulo Afonso",
+    "logradouro": "RUA DA PROVIDENCIA",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "BA",
+    "municipio": "Paulo Afonso",
+    "logradouro": "RUA DA PROVIDENCIAZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "CE",
+    "municipio": "Tamboril",
+    "logradouro": "TRECHO VARZIA GRANDE",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "CE",
+    "municipio": "Tamboril",
+    "logradouro": "TRECHO VARZIA GRANDEZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "DF",
+    "municipio": "Brasília",
+    "logradouro": "EDF SETOR TRADICIONAL Q 58 RUA 13 DE MAIO",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "DF",
+    "municipio": "Brasília",
+    "logradouro": "EDF SETOR TRADICIONAL Q 58 RUA 13 DE MAIOZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "ES",
+    "municipio": "Presidente Kennedy",
+    "logradouro": "ESTRADA SERROTE",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "ES",
+    "municipio": "Presidente Kennedy",
+    "logradouro": "ESTRADA SERROTEZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "GO",
+    "municipio": "Gameleira de Goiás",
+    "logradouro": "FAZENDA SAO FRANCISCO PEDRO ALCANTARA",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "GO",
+    "municipio": "Gameleira de Goiás",
+    "logradouro": "FAZENDA SAO FRANCISCO PEDRO ALCANTARAZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "MA",
+    "municipio": "Bacabal",
+    "logradouro": "RUA DAS CODORNAS",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "MA",
+    "municipio": "Bacabal",
+    "logradouro": "RUA DAS CODORNASZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "MG",
+    "municipio": "Belo Horizonte",
+    "logradouro": "RUA ALZIRA GONCALVES DE ABREU",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "MG",
+    "municipio": "Belo Horizonte",
+    "logradouro": "RUA ALZIRA GONCALVES DE ABREUZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "MS",
+    "municipio": "Rio Brilhante",
+    "logradouro": "RUA MARIA MEDEIROS",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "MS",
+    "municipio": "Rio Brilhante",
+    "logradouro": "RUA MARIA MEDEIROSZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "MT",
+    "municipio": "Nova Ubiratã",
+    "logradouro": "COMUNIDADE MENINITA",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "MT",
+    "municipio": "Nova Ubiratã",
+    "logradouro": "COMUNIDADE MENINITAZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PA",
+    "municipio": "Cachoeira do Piriá",
+    "logradouro": "OUTROS SEM DENOMINACAO",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PA",
+    "municipio": "Cachoeira do Piriá",
+    "logradouro": "OUTROS SEM DENOMINACAOZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PB",
+    "municipio": "Conceição",
+    "logradouro": "ESTRADA ANTIGA ESTRADA DE SANTA INES",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PB",
+    "municipio": "Conceição",
+    "logradouro": "ESTRADA ANTIGA ESTRADA DE SANTA INESZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PE",
+    "municipio": "Araripina",
+    "logradouro": "RUA QUINZE DE NOVEMBRO",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PE",
+    "municipio": "Araripina",
+    "logradouro": "RUA QUINZE DE NOVEMBROZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PI",
+    "municipio": "Curimatá",
+    "logradouro": "RUA LUIS GUERRA",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PI",
+    "municipio": "Curimatá",
+    "logradouro": "RUA LUIS GUERRAZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PR",
+    "municipio": "Centenário do Sul",
+    "logradouro": "RUA PAULO FREIRE",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "PR",
+    "municipio": "Centenário do Sul",
+    "logradouro": "RUA PAULO FREIREZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RJ",
+    "municipio": "Campos dos Goytacazes",
+    "logradouro": "RUA FRANCISCO ARUEIRA",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RJ",
+    "municipio": "Campos dos Goytacazes",
+    "logradouro": "RUA FRANCISCO ARUEIRAZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RN",
+    "municipio": "Extremoz",
+    "logradouro": "RUA ALMIRANTE ERNESTO DE MELO JUNIOR",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RN",
+    "municipio": "Extremoz",
+    "logradouro": "RUA ALMIRANTE ERNESTO DE MELO JUNIORZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RO",
+    "municipio": "Ariquemes",
+    "logradouro": "RUA SANTO ANTONIO",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RO",
+    "municipio": "Ariquemes",
+    "logradouro": "RUA SANTO ANTONIOZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RR",
+    "municipio": "Amajari",
+    "logradouro": "VICINAL PRA FAZENDA HAMBURGO",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RR",
+    "municipio": "Amajari",
+    "logradouro": "VICINAL PRA FAZENDA HAMBURGOZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RS",
+    "municipio": "São Pedro do Sul",
+    "logradouro": "RUA BENO DIEFENBACH",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "RS",
+    "municipio": "São Pedro do Sul",
+    "logradouro": "RUA BENO DIEFENBACHZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "SC",
+    "municipio": "Luiz Alves",
+    "logradouro": "RUA CARLOS ERBS",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "SC",
+    "municipio": "Luiz Alves",
+    "logradouro": "RUA CARLOS ERBSZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "SE",
+    "municipio": "Itabaiana",
+    "logradouro": "TRAVESSA TERENCIO BISPO",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "SE",
+    "municipio": "Itabaiana",
+    "logradouro": "TRAVESSA TERENCIO BISPOZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "SP",
+    "municipio": "Bragança Paulista",
+    "logradouro": "RUA ARSENIO OLIVEIRA PRETO",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "SP",
+    "municipio": "Bragança Paulista",
+    "logradouro": "RUA ARSENIO OLIVEIRA PRETOZ",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "TO",
+    "municipio": "Palmas",
+    "logradouro": "ALAMEDA 11 QD 12 ARNE 61",
+    "max_correspondencias": 1
+  },
+  {
+    "uf": "TO",
+    "municipio": "Palmas",
+    "logradouro": "ALAMEDA 11 QD 12 ARNE 61Z",
+    "max_correspondencias": 1
+  }
+]

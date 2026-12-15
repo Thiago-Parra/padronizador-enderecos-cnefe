@@ -113,7 +113,7 @@ def train(
     if calibrator.coef_[0, 0] <= 0:
         raise ValueError("Calibração não monotônica: investigue dados e ranqueador")
     model = {
-        "versao": f"{strategy}-" + sha256(samples / "manifest.json")[:12],
+        "versao": f"{strategy}-" + sha256(samples / "manifest.json")[:12] + f"-f{len(FEATURE_NAMES)}",
         "estrategia": strategy,
         "atributos": FEATURE_NAMES,
         "ranqueador": ranker,

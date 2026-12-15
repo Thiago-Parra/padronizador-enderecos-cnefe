@@ -32,7 +32,9 @@ def main() -> None:
         p.add_argument("--artifacts", type=Path, default=Path("artifacts/pilot"))
         if name == "prepare":
             p.add_argument("--root", type=Path, default=Path("."))
-            p.add_argument("--municipalities", nargs="+", default=["3502804", "3506508", "3509502"])
+            scope = p.add_mutually_exclusive_group()
+            scope.add_argument("--municipalities", nargs="+", default=["3502804", "3506508", "3509502"])
+            scope.add_argument("--state", type=str.upper, help="Inclui todos os municípios da UF na DTB.")
         if name == "embeddings":
             p.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
             p.add_argument("--revision", default="e8f8c211226b894fcb81acc59f3b34ba3efd5f42")
@@ -67,9 +69,14 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     c, result = args.command, None
     if c == "prepare":
-        from address_standardizer.data import prepare_reference
+        from address_standardizer.data import load_dtb, prepare_reference
 
-        result = prepare_reference(args.root, args.artifacts, args.municipalities)
+        municipalities = args.municipalities
+        if args.state:
+            municipalities = [m["codigo"] for m in load_dtb(args.root / "DTB_2022")[0] if m["uf"] == args.state]
+            if not municipalities:
+                parser.error("UF sem municípios na DTB 2022.")
+        result = prepare_reference(args.root, args.artifacts, municipalities)
     elif c in {"index", "embeddings", "clusters"}:
         from address_standardizer.modeling import ensure_mutable
         from address_standardizer.retrieval import build_clusters, build_embeddings, build_indexes
