@@ -1,0 +1,52 @@
+name: Publicar no Hugging Face
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Space de destino
+        type: choice
+        required: true
+        options: [api, ui, ambos]
+        default: ambos
+      verify_only:
+        description: Validar os Spaces sem publicar
+        type: boolean
+        default: false
+concurrency:
+  group: cnefe-huggingface
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+  publish:
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 70
+    runs-on: ubuntu-latest
+    environment: huggingface
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install huggingface-hub==2.4.0 requests==2.32.5
+      - name: Publicar ou verificar os Spaces selecionados
+        env:
+          HF_TOKEN: ${{ !inputs.verify_only && secrets.HF_TOKEN || '' }}
+          TARGET: ${{ inputs.target }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          set -euo pipefail
+          mode=--publish
+          if [[ "$VERIFY_ONLY" == true ]]; then mode=--verify; fi
+          if [[ "$TARGET" == api || "$TARGET" == ambos ]]; then
+            python deployment/huggingface/deploy.py api "$mode"
+            env -u HF_TOKEN python deployment/check.py --wait 180
+          fi
+          if [[ "$TARGET" == ui || "$TARGET" == ambos ]]; then
+            python deployment/huggingface/deploy.py ui "$mode"
+            health=$(curl -fsS --max-time 30 --retry 5 --retry-delay 5 https://thiagoparra-padronizador-enderecos-cnefe-ui.hf.space/_stcore/health)
+            [[ "$health" == ok ]]
+          fi
