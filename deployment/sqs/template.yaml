@@ -3,6 +3,13 @@ Description: CNEFE - processamento privado de lotes FIFO
 Parameters:
   ApiArn:
     Type: String
+  SnapArn:
+    Type: String
+    Default: ''
+  SnapUntil:
+    Type: String
+    Default: '0'
+    AllowedPattern: '[0-9]+'
   Active:
     Type: String
     AllowedValues: ['true', 'false']
@@ -114,6 +121,8 @@ Resources:
       Environment:
         Variables:
           API: !Ref ApiArn
+          SNAP_API: !Ref SnapArn
+          SNAP_UNTIL: !Ref SnapUntil
           OUTPUT: !Ref Output
           TABLE: !Ref Jobs
           FILES: !Ref Files

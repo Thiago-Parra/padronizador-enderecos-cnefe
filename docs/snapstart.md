@@ -1,5 +1,33 @@
 # Ensaio de inicialização do Lambda nacional
 
+## Janela temporária de produção
+
+A pilha separada `cnefe-national-snap` usa a imagem da função nacional
+no momento da criação. Mantenha o modelo e a referência estáveis durante a janela.
+O alias `live` recebe uma URL IAM própria. A API original continua disponível.
+A ativação exige a versão do Streamlit que lê CNEFE_SNAP_URL e CNEFE_SNAP_UNTIL,
+perfil AWS administrativo do projeto e acesso ao Space da interface.
+
+```powershell
+$env:AWS_PROFILE = 'cnefe'
+$env:PYTHONPATH = '.cache/aws-client;src'
+.\.venv\Scripts\python.exe -m deployment.aws.snap_window preparar --ultimo-dia 2026-12-20
+.\.venv\Scripts\python.exe -m deployment.aws.snap_window verificar --ultimo-dia 2026-12-20
+.\.venv\Scripts\python.exe -m deployment.aws.snap_window ativar --ultimo-dia 2026-12-20
+```
+
+Use `preparar` uma única vez, com a pilha ausente. A ativação valida a paridade
+com o Space nacional e muda o consumidor e a interface. O prazo é verificado
+em cada execução do Streamlit e em cada invocação do consumidor. A partir
+de 21/12 às 00h de Brasília, eles reutilizam o destino original. Às 00h05,
+o EventBridge Scheduler solicita a exclusão da pilha específica pelo seu ARN.
+Confira depois o estado DELETE_COMPLETE e a ausência de versões em cache.
+O agendamento não remove os papéis IAM, a tag ECR ou variáveis expiradas.
+Para antecipar a volta dos clientes à API original, use `reverter` com
+o mesmo último dia. A cobrança de cache permanece até a exclusão da versão.
+
+## Medição isolada
+
 Execute na raiz com o perfil AWS do projeto, boto3 e as dependências da API.
 O comando cria recursos temporários em Ohio e pode consumir créditos.
 

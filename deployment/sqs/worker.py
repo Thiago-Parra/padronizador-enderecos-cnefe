@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import time
 from uuid import UUID
 
 
@@ -56,6 +57,15 @@ def process(message, invoke, send):
     )
 
 
+def api_target():
+    """Após o prazo, inclusive em contêineres aquecidos, volta ao destino original."""
+    target = os.getenv("SNAP_API")
+    until = os.getenv("SNAP_UNTIL", "0")
+    if target and until.isdecimal() and time.time() < int(until):
+        return target
+    return os.environ["API"]
+
+
 def handler(event, context):
     import boto3
     from botocore.config import Config
@@ -64,7 +74,7 @@ def handler(event, context):
     queue = boto3.client("sqs")
 
     def invoke(payload):
-        response = client.invoke(FunctionName=os.environ["API"], Payload=json.dumps(payload).encode())
+        response = client.invoke(FunctionName=api_target(), Payload=json.dumps(payload).encode())
         if "FunctionError" in response:
             raise RuntimeError("Falha na inferência")
         return json.load(response["Payload"])

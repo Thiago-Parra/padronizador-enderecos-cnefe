@@ -45,7 +45,11 @@ def image(ecr, uri, tag, cleanup):
     blob = variant(data)
     args = dict(repositoryName=repo, uploadId=ecr.initiate_layer_upload(repositoryName=repo)["uploadId"])
     ecr.upload_layer_part(**args, partFirstByte=0, partLastByte=len(blob) - 1, layerPartBlob=blob)
-    ecr.complete_layer_upload(**args, layerDigests=[digest(blob)])
+    try:
+        ecr.complete_layer_upload(**args, layerDigests=[digest(blob)])
+    except ecr.exceptions.LayerAlreadyExistsException:
+        # A camada pode persistir no ECR após a exclusão da tag de um ensaio.
+        pass
     config.update(digest=digest(blob), size=len(blob))
     result = ecr.put_image(repositoryName=repo, imageTag=tag, imageManifest=json.dumps(body))
     cleanup.callback(ecr.batch_delete_image, repositoryName=repo, imageIds=[{"imageTag": tag}])

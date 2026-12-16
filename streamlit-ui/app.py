@@ -31,6 +31,10 @@ NATIONAL_HYBRID_API = "https://thiagoparra-padronizador-enderecos-cnefe-br-hibri
 TRUSTED_APIS = {PILOT_API, STATE_API, HYBRID_STATE_API, NATIONAL_API, NATIONAL_HYBRID_API}
 API_URL = os.getenv("CNEFE_API_URL", NATIONAL_HYBRID_API).rstrip("/")
 AWS_URL = os.getenv("CNEFE_AWS_API_URL", "").rstrip("/")
+snap_url = os.getenv("CNEFE_SNAP_URL", "").rstrip("/")
+snap_until = os.getenv("CNEFE_SNAP_UNTIL", "")
+if LAMBDA_URL.fullmatch(snap_url) and snap_until.isdecimal() and time.time() < int(snap_until):
+    AWS_URL = snap_url
 JOBS_URL = os.getenv("CNEFE_JOBS_URL", "").rstrip("/")
 
 

@@ -1,0 +1,56 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Variante nacional otimizada com uma unica versao e URL IAM
+Parameters:
+  ImageUri:
+    Type: String
+    AllowedPattern: '.+@sha256:[a-f0-9]{64}'
+  ExecutionRole:
+    Type: String
+  LogGroup:
+    Type: String
+Resources:
+  Api:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: cnefe-national-snap
+      PackageType: Image
+      Code:
+        ImageUri: !Ref ImageUri
+      Role: !Ref ExecutionRole
+      LoggingConfig:
+        LogGroup: !Ref LogGroup
+      MemorySize: 3008
+      Timeout: 240
+      Architectures: [x86_64]
+      SnapStart:
+        ApplyOn: PublishedVersions
+      Environment:
+        Variables:
+          CNEFE_CACHE_SIZE: '27'
+          CNEFE_PRELOAD: 'true'
+          AWS_LWA_ASYNC_INIT: 'false'
+  Release:
+    Type: AWS::Lambda::Version
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      FunctionName: !Ref Api
+      Description: !Ref ImageUri
+  Live:
+    Type: AWS::Lambda::Alias
+    Properties:
+      FunctionName: !Ref Api
+      FunctionVersion: !GetAtt Release.Version
+      Name: live
+  Url:
+    Type: AWS::Lambda::Url
+    DependsOn: Live
+    Properties:
+      TargetFunctionArn: !GetAtt Api.Arn
+      Qualifier: live
+      AuthType: AWS_IAM
+Outputs:
+  Endpoint:
+    Value: !GetAtt Url.FunctionUrl
+  AliasArn:
+    Value: !Ref Live

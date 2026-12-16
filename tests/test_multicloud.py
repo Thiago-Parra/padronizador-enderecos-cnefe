@@ -161,6 +161,30 @@ def test_streamlit_local_profile_only(ui, monkeypatch):
     assert not app.exception and len(app.radio) == 1
 
 
+def test_streamlit_snap_window(ui, monkeypatch):
+    testing = pytest.importorskip("streamlit.testing.v1")
+    monkeypatch.delenv("SPACE_ID", raising=False)
+    monkeypatch.setenv("AWS_PROFILE", "cnefe")
+    optimized = "https://optimized.lambda-url.us-east-2.on.aws"
+    monkeypatch.setenv("CNEFE_SNAP_URL", optimized)
+    monkeypatch.setenv("CNEFE_SNAP_UNTIL", "4102444800")
+    app = testing.AppTest.from_file("streamlit-ui/app.py", default_timeout=20).run()
+    app.radio[0].set_value(ui.AWS).run()
+    seen = []
+
+    def fake(targets, *args):
+        seen.append(targets[ui.AWS])
+        return []
+
+    monkeypatch.setattr(ui, "consult", fake)
+    app.text_input[2].set_value("Rua Brasil")
+    app.button[0].click().run()
+    monkeypatch.setenv("CNEFE_SNAP_UNTIL", "0")
+    app.button[0].click().run()
+    assert not app.exception
+    assert seen == [optimized, "https://test.lambda-url.us-east-1.on.aws"]
+
+
 def test_verified_image_checks_manifest_and_sizes(tmp_path, monkeypatch):
     from address_standardizer import runtime
     from address_standardizer.artifacts import sha256, write_json

@@ -3,11 +3,28 @@
 import base64
 import io
 import json
+from datetime import UTC, datetime
 from unittest.mock import Mock
 
 import pytest
 
+from deployment.aws.snap_window import cutoff
 from deployment.aws.snapstart import call, variant
+from deployment.sqs import worker
+
+
+def test_brasilia_window():
+    assert cutoff("2026-12-20") == datetime(2026, 12, 21, 3, tzinfo=UTC)
+
+
+def test_worker_cutoff(monkeypatch):
+    monkeypatch.setenv("API", "original")
+    monkeypatch.setenv("SNAP_API", "otimizada:live")
+    monkeypatch.setenv("SNAP_UNTIL", "100")
+    monkeypatch.setattr(worker.time, "time", lambda: 99)
+    assert worker.api_target() == "otimizada:live"
+    monkeypatch.setattr(worker.time, "time", lambda: 100)
+    assert worker.api_target() == "original"
 
 
 def test_variant_preserves_layers():
