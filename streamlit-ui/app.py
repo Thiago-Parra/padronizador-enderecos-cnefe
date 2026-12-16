@@ -3,11 +3,24 @@ import io
 import json
 import math
 import os
+import re
+import secrets
 import time
 from html import escape
 
+import requests
 import streamlit as st
-from providers import AWS, BOTH, HF, LAMBDA_URL, SCORE_TOLERANCE, compare, consult, verify_password
+from providers import (
+    AWS,
+    BOTH,
+    HF,
+    LAMBDA_URL,
+    SCORE_TOLERANCE,
+    compare,
+    consult,
+    job_request,
+    verify_password,
+)
 from streamlit.components.v1 import html as browser_component
 
 PILOT_API = "https://thiagoparra-padronizador-enderecos-cnefe.hf.space"
@@ -18,6 +31,7 @@ NATIONAL_HYBRID_API = "https://thiagoparra-padronizador-enderecos-cnefe-br-hibri
 TRUSTED_APIS = {PILOT_API, STATE_API, HYBRID_STATE_API, NATIONAL_API, NATIONAL_HYBRID_API}
 API_URL = os.getenv("CNEFE_API_URL", NATIONAL_HYBRID_API).rstrip("/")
 AWS_URL = os.getenv("CNEFE_AWS_API_URL", "").rstrip("/")
+JOBS_URL = os.getenv("CNEFE_JOBS_URL", "").rstrip("/")
 
 
 def browser_fallback(payload, endpoint):
@@ -177,10 +191,12 @@ def require_panel_access(verifier):
     now = time.monotonic()
     if now < st.session_state.get("panel_until", 0):
         if st.button("Encerrar acesso à AWS"):
+            st.session_state.pop("job_key", None)
             st.session_state.pop("panel_until", None)
             st.session_state.pop("batch_rows", None)
             st.rerun()
         return
+    st.session_state.pop("job_key", None)
     st.session_state.pop("batch_rows", None)
     st.info("Acesso reservado à banca. Para consultar sem senha, selecione Hugging Face.")
     if now < st.session_state.get("panel_retry", 0):
@@ -324,7 +340,74 @@ def render_batch(reply):
     )
 
 
-if st.radio("Modo de consulta", ["Individual", "Lote CSV"], horizontal=True) == "Lote CSV":
+def run_jobs():
+    st.subheader("Processamento em segundo plano")
+    st.caption(
+        "CSV UTF-8 de até 1 MiB e 1.000 linhas, com vírgula ou ponto e vírgula. "
+        "Inclua id único, uf, municipio e logradouro. Opcionais: bairro, cep e numero."
+    )
+    st.caption("Use dados de demonstração. Disponível por 24 horas. Arquivos privados com expiração no S3.")
+    file = st.file_uploader("CSV para processamento assíncrono", type="csv")
+    limit = st.number_input("Máximo de correspondências", 1, 10, 10, key="job_limit")
+    with st.expander("Retomar um trabalho"):
+        with st.form("resume", clear_on_submit=True):
+            token = st.text_input("Chave de acesso do trabalho", type="password", max_chars=64)
+            if st.form_submit_button("Retomar"):
+                if not re.fullmatch("[a-f0-9]{64}", token):
+                    st.error("Chave inválida.")
+                    st.stop()
+                st.session_state.job_key = token
+    new = st.button("Enviar novo trabalho", disabled=file is None, type="primary")
+    if new:
+        if file.size > 1048576:
+            st.error("O arquivo excede 1 MiB.")
+            return
+        st.session_state.job_key = secrets.token_hex(32)
+    key = st.session_state.get("job_key")
+    if not key:
+        return
+    with st.expander("Guardar chave privada para retomar depois"):
+        st.caption("Quem tiver a senha da banca e esta chave poderá consultar o resultado.")
+        st.code(key, language=None)
+    try:
+        if new or st.button("Repetir envio interrompido com a mesma chave", disabled=file is None):
+            job_request(JOBS_URL, key, "enviar", file.getvalue(), limit)
+        st.button("Atualizar andamento")
+        status = job_request(JOBS_URL, key, "status")
+        st.caption("Trabalho " + status["job_id"])
+        n, total = status["processados"], status["total"]
+        st.progress(
+            n / total, text=f"{status['status']} · {n} de {total} endereços · {status['falhas']} com erro"
+        )
+        if status["status"] == "concluido":
+            link = job_request(JOBS_URL, key, "resultado")["url"]
+            st.link_button("Baixar CSV de resultados", link)
+            st.caption("O link expira em até cinco minutos. Atualize o andamento para renová-lo.")
+        elif status["status"] == "falhou":
+            st.error("O processamento falhou após as tentativas. Informe o ID do trabalho ao responsável.")
+    except requests.HTTPError as exc:
+        st.error(
+            {
+                400: "Confira formato, tamanho e IDs do arquivo.",
+                404: "Trabalho inexistente ou expirado.",
+                409: "Chave já usada com outro arquivo ou limite.",
+            }.get(
+                exc.response.status_code,
+                "Serviço indisponível. Atualize ou repita o envio com a mesma chave.",
+            )
+        )
+    except (requests.RequestException, ValueError):
+        st.error("Falha na comunicação. Preserve a chave e tente novamente.")
+
+
+modes = ["Individual", "Lote CSV"]
+if list(targets) == [AWS] and LAMBDA_URL.fullmatch(JOBS_URL):
+    modes.append("CSV assíncrono")
+mode = st.radio("Modo de consulta", modes, horizontal=True)
+if mode == "CSV assíncrono":
+    run_jobs()
+    st.stop()
+if mode == "Lote CSV":
     run_csv_batch()
     st.stop()
 

@@ -1,0 +1,8 @@
+{
+  "max_correspondencias": 3,
+  "enderecos": [
+    {"id": "01", "endereco": {"uf": "SP", "municipio": "Araçatuba", "logradouro": "RUA BRASIL"}},
+    {"id": "02", "endereco": {"uf": "RJ", "municipio": "rio jneiro", "logradouro": "r s paulo"}},
+    {"id": "03", "endereco": {"uf": "PR", "municipio": "curtiba", "logradouro": "r das flores"}}
+  ]
+}

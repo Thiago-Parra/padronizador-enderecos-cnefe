@@ -206,6 +206,7 @@ def test_panel_protects_aws_and_comparison(ui, monkeypatch):
 
     testing = pytest.importorskip("streamlit.testing.v1")
     monkeypatch.setenv("SPACE_ID", "test/ui")
+    monkeypatch.setenv("CNEFE_JOBS_URL", "https://jobs.lambda-url.us-east-2.on.aws")
     monkeypatch.setenv("CNEFE_INVOKE_KEY_ID", "test")
     monkeypatch.setenv("CNEFE_INVOKE_SECRET", "test")
     monkeypatch.delenv("CNEFE_PANEL_HASH", raising=False)
@@ -226,7 +227,19 @@ def test_panel_protects_aws_and_comparison(ui, monkeypatch):
     app.text_input[0].set_value("test-only")
     app.button[0].click().run()
     assert not app.exception and len(app.radio) == 2
+    assert "CSV assíncrono" not in app.radio[1].options
+    app.radio[0].set_value(ui.AWS).run()
+    app.radio[1].set_value("CSV assíncrono").run()
+    assert not app.exception
+    monkeypatch.setattr(ui, "job_request", lambda url, key, action: (
+        {"url": "https://example.org/result.csv"} if action == "resultado" else
+        {"job_id": "teste", "status": "concluido", "processados": 21, "total": 21, "falhas": 0}
+    ))
+    app.text_input[0].set_value("a" * 64)
+    next(button for button in app.button if button.label == "Retomar").click().run()
+    assert not app.exception and len(app.get("link_button")) == 1
     app.button[0].click().run()
+    assert "job_key" not in app.session_state
     assert len(app.radio) == 1 and len(app.text_input) == 1
 
 

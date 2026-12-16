@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: CNEFE - processamento privado de lotes FIFO
+Parameters:
+  ApiArn:
+    Type: String
+  Active:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+Conditions:
+  Consume: !Equals [!Ref Active, 'true']
+Resources:
+  Files:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'cnefe-jobs-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireJobs
+            Status: Enabled
+            ExpirationInDays: 2
+  Jobs:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: cnefe-jobs
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: job_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: job_id, KeyType: HASH}
+      TimeToLiveSpecification:
+        AttributeName: expires
+        Enabled: true
+  JobLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/cnefe-jobs
+      RetentionInDays: 7
+  JobApi:
+    DependsOn: JobLogs
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: cnefe-jobs
+      Runtime: python3.12
+      Handler: index.http
+      MemorySize: 512
+      Timeout: 90
+      Role: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cnefe-jobs'
+      Environment:
+        Variables:
+          TABLE: !Ref Jobs
+          FILES: !Ref Files
+          INPUT: !Ref Input
+      Code:
+        ZipFile: |
+          # JOBS_SOURCE
+  JobUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: AWS_IAM
+      TargetFunctionArn: !GetAtt JobApi.Arn
+  Dead:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: 'cnefe-async-dead.fifo'
+      FifoQueue: true
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 259200
+  Input:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: 'cnefe-async-input.fifo'
+      FifoQueue: true
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 86400
+      VisibilityTimeout: 1800
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Dead.Arn
+        maxReceiveCount: 3
+  Output:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: 'cnefe-async-output.fifo'
+      FifoQueue: true
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 86400
+      VisibilityTimeout: 120
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: '/aws/lambda/cnefe-sqs-worker'
+      RetentionInDays: 7
+  Worker:
+    DependsOn: Logs
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: 'cnefe-sqs-worker'
+      Runtime: python3.12
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 300
+      Role: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cnefe-sqs-worker'
+      Environment:
+        Variables:
+          API: !Ref ApiArn
+          OUTPUT: !Ref Output
+          TABLE: !Ref Jobs
+          FILES: !Ref Files
+      Code:
+        ZipFile: |
+          # WORKER_SOURCE
+  Trigger:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      FunctionName: !Ref Worker
+      EventSourceArn: !GetAtt Input.Arn
+      BatchSize: 1
+      Enabled: !If [Consume, true, false]
+Outputs:
+  JobsEndpoint:
+    Value: !GetAtt JobUrl.FunctionUrl
+  InputUrl:
+    Value: !Ref Input
+  OutputUrl:
+    Value: !Ref Output
+  DeadUrl:
+    Value: !Ref Dead

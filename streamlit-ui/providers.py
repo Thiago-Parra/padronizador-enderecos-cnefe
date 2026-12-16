@@ -64,7 +64,7 @@ def verify_password(value, verifier):
         return False
 
 
-def signed_headers(url, endpoint, data, method="POST"):
+def signed_headers(url, endpoint, data, method="POST", extra=None):
     from botocore.auth import SigV4Auth
     from botocore.awsrequest import AWSRequest
     from botocore.credentials import Credentials
@@ -80,12 +80,35 @@ def signed_headers(url, endpoint, data, method="POST"):
         credentials = get_session().get_credentials()
     if credentials is None:
         raise ValueError("Credenciais AWS ausentes")
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", **(extra or {})}
     request = AWSRequest(method=method, url=url + endpoint, data=data, headers=headers)
     # A assinatura deve cobrir exatamente os bytes enviados, inclusive acentos.
     request.headers["X-Amz-Content-SHA256"] = hashlib.sha256(data).hexdigest()
     SigV4Auth(credentials.get_frozen_credentials(), "lambda", match.group(1)).add_auth(request)
     return dict(request.headers)
+
+
+def job_request(url, key, action, data=b"", limit=10):
+    job = hashlib.sha256(key.encode()).hexdigest()[:32]
+    paths = {"enviar": "/v1/jobs", "status": f"/v1/jobs/{job}", "resultado": f"/v1/jobs/{job}/resultado"}
+    path = paths[action]
+    method = "POST" if action == "enviar" else "GET"
+    headers = signed_headers(
+        url,
+        path,
+        data,
+        method,
+        {
+            "Content-Type": "text/csv; charset=utf-8",
+            "X-Job-Key": key,
+            "X-Max-Correspondencias": str(limit),
+        },
+    )
+    response = requests.request(
+        method, url + path, data=data, headers=headers, timeout=100, allow_redirects=False
+    )
+    response.raise_for_status()
+    return response.json()
 
 
 def query(provider, url, endpoint, payload, trusted, blocked=0):
