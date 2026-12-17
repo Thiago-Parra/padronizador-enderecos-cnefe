@@ -21,7 +21,13 @@ from address_standardizer import __version__
 from address_standardizer.artifacts import verify_manifest
 from address_standardizer.national import NationalEngine
 from address_standardizer.runtime import RuntimeConfig, check_release, image_inventory
-from address_standardizer.schemas import AddressInput, BatchInput, BatchResult, StandardizationResponse
+from address_standardizer.schemas import (
+    AddressInput,
+    BatchInput,
+    BatchResult,
+    StandardizationResponse,
+    WorkerBatchInput,
+)
 from address_standardizer.search import SearchEngine
 from address_standardizer.timing import request_timings
 
@@ -275,6 +281,13 @@ def create_app(engine: SearchEngine | NationalEngine | None = None) -> FastAPI:
             except HTTPException as error:
                 results.append(BatchResult(id=item.id, erro=str(error.detail)))
         return results
+
+    # A URL da função exige IAM. O contrato público de 20 itens permanece inalterado.
+    if os.getenv("CNEFE_PROVIDER") == "aws_lambda":
+
+        @app.post("/internal/csv", response_model=list[BatchResult], include_in_schema=False)
+        def worker_batch(batch: WorkerBatchInput, request: Request):
+            return standardize_batch(batch, request)
 
     return app
 

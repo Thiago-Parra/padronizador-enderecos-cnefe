@@ -123,6 +123,12 @@ class BatchInput(BaseModel):
     max_correspondencias: int = Field(default=10, ge=1, le=10, strict=True)
 
 
+class WorkerBatchInput(BatchInput):
+    """Lote de inferência do consumidor de CSV na AWS."""
+
+    enderecos: list[BatchItem] = Field(min_length=1, max_length=100)
+
+
 class BatchResult(BaseModel):
     id: str
     resultado: StandardizationResponse | None = None

@@ -33,7 +33,11 @@ id;uf;municipio;logradouro;numero;bairro;cep
 002;PR;curtiba;r das flores;;;
 ```
 
-O serviço guarda o CSV no S3 e envia referências à fila em blocos de 20.
+O serviço guarda o CSV no S3 e envia referências à fila em blocos de 100.
+Cada bloco usa uma chamada à rota AWS `/internal/csv` da função de inferência.
+Atualize a função convencional e o alias SnapStart ativo antes da fila.
+Arquivos antigos mantêm a divisão em blocos de 20. A rota síncrona continua
+limitada a 20. O limite de correspondências vale por endereço.
 O consumidor registra cada bloco uma vez no DynamoDB, consolida pela ordem
 original e preserva uma linha para cada erro ou ausência de resultados.
 Repita um envio interrompido com o mesmo arquivo, limite e chave. Uma chave

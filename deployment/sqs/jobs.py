@@ -10,7 +10,7 @@ import os
 import re
 import time
 
-SIZE = 20
+SIZE = 100
 REQUIRED = {"id", "uf", "municipio", "logradouro"}
 OPTIONAL = {"bairro", "cep", "numero"}
 
@@ -107,6 +107,7 @@ def submit(table, s3, bucket, job, secret, data, limit):
         secret=secret,
         digest=digest,
         limite=limit,
+        tamanho_lote=SIZE,
         total=len(rows),
         processados=0,
         falhas=0,
@@ -127,7 +128,7 @@ def submit(table, s3, bucket, job, secret, data, limit):
     s3.put_object(Bucket=bucket, Key=job + "/entrada.csv", Body=data, ContentType="text/csv")
     queue = boto3.client("sqs")
     # Repetir o POST com a mesma chave permite concluir uma publicação interrompida.
-    for start in range(0, len(rows), SIZE):
+    for start in range(0, len(rows), int(item.get("tamanho_lote", 20))):
         queue.send_message(
             QueueUrl=os.environ["INPUT"],
             MessageGroupId="nacional",
@@ -148,14 +149,18 @@ def consume(message, invoke, make_event, attempt):
     if not item or item["expires"] <= time.time() or item["status"] in ("falhou", "concluido"):
         return
     key = {"job_id": job}
+    # Trabalhos iniciados antes da atualização continuam usando os blocos originais.
+    size = int(item.get("tamanho_lote", 20))
     try:
         if str(start) not in item["done"]:
             raw = s3.get_object(Bucket=bucket, Key=job + "/entrada.csv")["Body"].read()
             if hashlib.sha256(raw).hexdigest() != item["digest"]:
                 raise RuntimeError("Entrada alterada")
-            rows = parse_csv(raw)[start : start + SIZE]
+            rows = parse_csv(raw)[start : start + size]
             batch = {"enderecos": rows, "max_correspondencias": int(item["limite"])}
-            response = invoke(make_event(batch, job))
+            event = make_event(batch, job)
+            event["rawPath"] = event["requestContext"]["http"]["path"] = "/internal/csv"
+            response = invoke(event)
             if response["statusCode"] != 200:
                 raise RuntimeError("Erro na inferência")
             body = response["body"]
@@ -181,7 +186,7 @@ def consume(message, invoke, make_event, attempt):
         if item["processados"] == item["total"]:
 
             def parts():
-                for pos in range(0, int(item["total"]), SIZE):
+                for pos in range(0, int(item["total"]), size):
                     yield from json.load(s3.get_object(Bucket=bucket, Key=f"{job}/{pos}.json")["Body"])
 
             s3.put_object(

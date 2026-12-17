@@ -17,10 +17,10 @@ def smoke(endpoint):
     key = secrets.token_hex(32)
     data = (
         "id;uf;municipio;logradouro;numero\n"
-        + "".join(f"{i:03};SP;Araçatuba;Rua Brasil;001 b\n" for i in range(21))
+        + "".join(f"{i:03};SP;Araçatuba;Rua Brasil;001 b\n" for i in range(101))
     ).encode()
     created = job_request(endpoint, key, "enviar", data, 1)
-    if created["total"] != 21:
+    if created["total"] != 101:
         raise RuntimeError("Total incorreto")
     for _ in range(60):
         status = job_request(endpoint, key, "status")
@@ -38,11 +38,11 @@ def smoke(endpoint):
     except requests.RequestException:
         raise RuntimeError("Falha no download") from None
     rows = list(csv.DictReader(io.StringIO(result.content.decode("utf-8-sig")), delimiter=";"))
-    if [r["id"] for r in rows] != [f"{i:03}" for i in range(21)] or any(
+    if [r["id"] for r in rows] != [f"{i:03}" for i in range(101)] or any(
         r["numero_formatado"] != "001 B" or r["erro"] or not r["logradouro"] for r in rows
     ):
         raise RuntimeError("CSV inconsistente")
-    print("Dois lotes concluídos e 21 resultados verificados")
+    print("Dois lotes concluídos e 101 resultados verificados")
 
 
 if __name__ == "__main__":

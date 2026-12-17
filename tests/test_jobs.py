@@ -10,6 +10,26 @@ import pytest
 from deployment.sqs import jobs
 
 
+def test_internal_batch_limit(monkeypatch, engine):
+    from fastapi.testclient import TestClient
+
+    from address_standardizer.api import create_app
+
+    assert jobs.SIZE == 100
+    monkeypatch.setenv("CNEFE_PROVIDER", "aws_lambda")
+    address = {"uf": "SP", "municipio": "Araçatuba", "logradouro": "RUA BRASIL"}
+    rows = [{"id": str(i), "endereco": address} for i in range(101)]
+    with TestClient(create_app(engine)) as client:
+        batch = {"enderecos": rows[:100], "max_correspondencias": 10}
+        result = client.post("/internal/csv", json=batch)
+        assert result.status_code == 200
+        assert [r["id"] for r in result.json()] == [str(i) for i in range(100)]
+        assert client.post("/internal/csv", json={"enderecos": rows}).status_code == 422
+        assert client.post("/v1/padronizar/lote", json=batch).status_code == 422
+    monkeypatch.setenv("CNEFE_PROVIDER", "huggingface")
+    assert "/internal/csv" not in {route.path for route in create_app(engine).routes}
+
+
 def test_csv():
     header = "id;uf;municipio;logradouro\n"
     line = "001;SP;Araçatuba;Rua Brasil\n"
