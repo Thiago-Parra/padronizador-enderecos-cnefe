@@ -15,9 +15,11 @@ def summarize(folder):
     if (folder / "aquecido/lambda.json").is_file():
         names.append("aquecido/lambda")
     output = folder
-    if (folder / "hf-repeat/hf.json").is_file():
-        names.append("hf-repeat/hf")
-        output = folder / "hf-repeat"
+    for provider in ("hf", "snapstart"):
+        repeat = folder / f"{provider}-repeat"
+        if (repeat / f"{provider}.json").is_file():
+            names.append(f"{provider}-repeat/{provider}")
+            output = repeat
     for name in names:
         summary = json.loads((folder / f"{name}.json").read_text(encoding="utf8"))
         with (folder / f"{name}.csv").open(encoding="utf-8-sig") as source:
@@ -25,9 +27,9 @@ def summarize(folder):
         if name == "aquecido/lambda":
             for record in records:
                 record["ambiente"] = "lambda_aquecido"
-        if name == "hf-repeat/hf":
+        if "-repeat/" in name:
             for record in records:
-                record["ambiente"] = "hf_repeticao"
+                record["ambiente"] = name.split("/")[-1] + "_repeticao"
         if sorted(int(r["id"]) for r in records) != list(range(1, summary["enviadas"] + 1)):
             raise ValueError(f"IDs ausentes ou duplicados em {name}")
         rows.extend(records)

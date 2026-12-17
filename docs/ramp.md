@@ -45,10 +45,11 @@ envie dez consultas concorrentes ao Lambda convencional antes da nova rampa,
 salvando-a na subpasta `aquecido`. As chamadas de preparação não entram nas
 métricas. O aquecimento não garante alocação de dez instâncias distintas.
 
-## Repetição do Space com parada no décimo erro
+## Repetição do Space e do SnapStart com parada no décimo erro
 
 ```powershell
 python -m deployment.ramp --executar --dez-erros hf results/rampa/hf-repeat
+python -m deployment.ramp --executar --dez-erros snapstart results/rampa/snapstart-repeat
 python -m deployment.ramp_summary results/rampa
 ```
 
@@ -58,6 +59,8 @@ timeout individual de 65 s, JSON inválido e ausência de candidatos.
 Requisições já iniciadas terminam normalmente e podem elevar o total de
 erros acima de dez. O limite do pool passa de 200 para 5.050 conexões para
 não enfileirar artificialmente a carga no cliente. A execução original
-permanece na pasta principal. Os novos consolidados em `hf-repeat` incluem
-a série `hf_repeticao` e as séries anteriores. Compare janelas de mesma
+permanece na pasta principal. O resumo inclui as repetições disponíveis
+como `hf_repeticao` e `snapstart_repeticao`. Grava os consolidados em
+`snapstart-repeat` quando a repetição do Lambda está disponível e em
+`hf-repeat` quando só o Space foi repetido. Compare janelas de mesma
 duração, considerando o atraso do gerador e a quantidade de respostas úteis.

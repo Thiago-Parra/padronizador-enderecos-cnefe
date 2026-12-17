@@ -1,4 +1,7 @@
+import csv
+
 from deployment.ramp import schedule, stop_reason
+from deployment.ramp_summary import summarize
 
 
 def test_schedule():
@@ -22,3 +25,22 @@ def test_ten_errors_only():
     assert not stop_reason(250, [False] * 9, 20, errors=9, ten_errors=True)
     for errors in (10, 11):
         assert stop_reason(0, [], 0, errors=errors, ten_errors=True) == "10 erros acumulados"
+
+
+def test_repeat_summary_preserves_previous_runs(tmp_path):
+    previous = tmp_path / "hf-repeat"
+    previous.mkdir()
+    (previous / "consultas.csv").write_text("original")
+    for stem in ("hf", "lambda", "snapstart", "hf-repeat/hf", "snapstart-repeat/snapstart"):
+        path = tmp_path / stem
+        path.parent.mkdir(exist_ok=True)
+        path.with_suffix(".json").write_text('{"enviadas":1}')
+        path.with_suffix(".csv").write_text(
+            "ambiente;id;segundo;rps_alvo;inicio_s;fim_s;atraso_ms;latencia_ms;valido;http;erro\n"
+            f"{path.name};1;1;1;0;0.2;0;200;1;200;\n"
+        )
+    summarize(tmp_path)
+    assert (previous / "consultas.csv").read_text() == "original"
+    with (tmp_path / "snapstart-repeat/consultas.csv").open(encoding="utf-8-sig") as file:
+        names = {row["ambiente"] for row in csv.DictReader(file, delimiter=";")}
+    assert names == {"hf", "lambda", "snapstart", "hf_repeticao", "snapstart_repeticao"}

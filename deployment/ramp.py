@@ -68,8 +68,8 @@ def stop_reason(pending, recent, idle, *, errors=0, ten_errors=False):
 
 
 async def run(provider, folder, ten_errors=False):
-    if ten_errors and provider != "hf":
-        raise ValueError("O ensaio de dez erros é exclusivo do Space.")
+    if ten_errors and provider not in ("hf", "snapstart"):
+        raise ValueError("O ensaio de dez erros exige o Space ou o alias SnapStart.")
     url, sign = endpoint(provider)
     queries = json.loads((ROOT / "deployment/queries.json").read_text(encoding="utf8"))
     bodies = [json.dumps(q, ensure_ascii=False).encode() for q in queries]
