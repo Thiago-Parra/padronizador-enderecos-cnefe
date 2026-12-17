@@ -1,12 +1,47 @@
 import shutil
 import sqlite3
+from collections import defaultdict
+from unittest.mock import Mock
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
 from address_standardizer.api import create_app
+from address_standardizer.municipal_storage import MunicipalStorageEngine
 from address_standardizer.national import NationalEngine
 from address_standardizer.schemas import AddressInput
+
+
+def test_street_embedding_once_per_query(reference, monkeypatch):
+    engine = MunicipalStorageEngine(reference)
+    cities = [engine.search_municipalities("SP", name)[0] for name in ("Aracatuba", "Birigui", "Campinas")]
+    monkeypatch.setattr(engine, "search_municipalities", lambda *_: cities)
+    encoder = Mock()
+    encoder.encode.return_value = np.array([[1.0, 0.0]])
+    engine.recuperador.encoder = encoder
+    engine.dense_positions = defaultdict(int)
+    engine.vectors = np.array([[1.0, 0.0]])
+    query = AddressInput(uf="SP", municipio="Aracatuuba", logradouro="RUA BRASIL")
+    engine.retrieve_internal(query)
+    encoder.encode.assert_not_called()
+    typo = query.model_copy(update={"logradouro": "RUA BARSIL"})
+    first = engine.retrieve_internal(typo)
+    encoder.encode.assert_called_once_with(["RUA BARSIL"], normalize_embeddings=True, show_progress_bar=False)
+    assert engine.retrieve_internal(typo) == first
+    assert encoder.encode.call_count == 2
+
+    # Reproduz o cálculo anterior por município e compara a resposta ranqueada.
+    shared = engine.standardize(typo)
+    approximate = engine.approximate
+
+    def separate(db, code, street, vector):
+        fresh = encoder.encode([street], normalize_embeddings=True, show_progress_bar=False)[0]
+        return approximate(db, code, street, fresh)
+
+    monkeypatch.setattr(engine, "approximate", separate)
+    assert engine.standardize(typo) == shared
+    assert encoder.encode.call_count == 7
 
 
 def test_national_routes_by_state(reference, tmp_path):

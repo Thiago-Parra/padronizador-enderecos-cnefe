@@ -165,6 +165,10 @@ class MunicipalStorageEngine(SearchEngine):
         query.recuperador = retriever
         key = normalize(input_data.logradouro)
         street_signals = {}
+        # A rua é a mesma em todas as hipóteses municipais. O vetor pertence
+        # somente a esta consulta e só é calculado se a regra exata falhar.
+        encoder = self.recuperador.encoder
+        street_vector = None
         with self.database() as db:
             for municipality in municipalities:
                 code = municipality["codigo"]
@@ -179,7 +183,12 @@ class MunicipalStorageEngine(SearchEngine):
                     selected = exact
                     scores = {}
                 else:
-                    selected, scores = self.approximate(db, code, input_data.logradouro)
+                    if encoder is not None and street_vector is None:
+                        with measure("minilm"):
+                            street_vector = encoder.encode(
+                                [input_data.logradouro], normalize_embeddings=True, show_progress_bar=False
+                            )[0]
+                    selected, scores = self.approximate(db, code, input_data.logradouro, street_vector)
                 street_ids = [row["id"] for row in selected]
                 if self.street_locations is None:
                     with measure("sqlite_localizacoes"):
@@ -234,7 +243,7 @@ class MunicipalStorageEngine(SearchEngine):
             raise ValueError(f"Tamanho inesperado: {relative}")
         return path
 
-    def approximate(self, db, code, street):
+    def approximate(self, db, code, street, vector: np.ndarray | None):
         from address_standardizer.normalization import street_hypotheses
 
         catalog = self.municipal_catalog
@@ -272,13 +281,10 @@ class MunicipalStorageEngine(SearchEngine):
                 matrix = self.indexes["matriz"][matrix_rows]
             scores = (matrix @ vectorizer.transform(variants).T).toarray().max(axis=1)
             order = np.argsort(-scores, kind="stable")[:100]
-        encoder = self.recuperador.encoder
         dense = np.zeros(len(matrix_rows))
         semantic_order = []
         selected = order
-        if encoder is not None:
-            with measure("minilm"):
-                vector = encoder.encode([street], normalize_embeddings=True, show_progress_bar=False)[0]
+        if vector is not None:
             with measure("vetores"):
                 if self.layout in {"C", "D"}:
                     vectors = np.load(self.municipal_file(code, "embeddings.npy"))
