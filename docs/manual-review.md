@@ -1,6 +1,11 @@
 # Revisão manual e resultados para a pré-banca de 19/12/2026
 
-## Como revisar
+## Trabalho futuro
+
+A pré-banca de 19/12 usa a avaliação sintética. A revisão humana independente
+fica para uma etapa posterior. O roteiro abaixo documenta como retomá-la.
+
+### Como revisar
 
 Na raiz do projeto, com o ambiente Python ativo, o pacote instalado e as
 dependências de `streamlit-ui/requirements.txt`, execute
