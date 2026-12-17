@@ -44,3 +44,20 @@ JSON, o resumo o separa como `lambda_aquecido`. Para reproduzir essa condição,
 envie dez consultas concorrentes ao Lambda convencional antes da nova rampa,
 salvando-a na subpasta `aquecido`. As chamadas de preparação não entram nas
 métricas. O aquecimento não garante alocação de dez instâncias distintas.
+
+## Repetição do Space com parada no décimo erro
+
+```powershell
+python -m deployment.ramp --executar --dez-erros hf results/rampa/hf-repeat
+python -m deployment.ramp_summary results/rampa
+```
+
+Nesta modalidade, somente dez falhas acumuladas interrompem novos envios
+antes do fim da rampa. Contam HTTP diferente de 200, erro de transporte,
+timeout individual de 65 s, JSON inválido e ausência de candidatos.
+Requisições já iniciadas terminam normalmente e podem elevar o total de
+erros acima de dez. O limite do pool passa de 200 para 5.050 conexões para
+não enfileirar artificialmente a carga no cliente. A execução original
+permanece na pasta principal. Os novos consolidados em `hf-repeat` incluem
+a série `hf_repeticao` e as séries anteriores. Compare janelas de mesma
+duração, considerando o atraso do gerador e a quantidade de respostas úteis.

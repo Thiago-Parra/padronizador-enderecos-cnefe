@@ -14,6 +14,10 @@ def summarize(folder):
     names = ["hf", "lambda", "snapstart"]
     if (folder / "aquecido/lambda.json").is_file():
         names.append("aquecido/lambda")
+    output = folder
+    if (folder / "hf-repeat/hf.json").is_file():
+        names.append("hf-repeat/hf")
+        output = folder / "hf-repeat"
     for name in names:
         summary = json.loads((folder / f"{name}.json").read_text(encoding="utf8"))
         with (folder / f"{name}.csv").open(encoding="utf-8-sig") as source:
@@ -21,6 +25,9 @@ def summarize(folder):
         if name == "aquecido/lambda":
             for record in records:
                 record["ambiente"] = "lambda_aquecido"
+        if name == "hf-repeat/hf":
+            for record in records:
+                record["ambiente"] = "hf_repeticao"
         if sorted(int(r["id"]) for r in records) != list(range(1, summary["enviadas"] + 1)):
             raise ValueError(f"IDs ausentes ou duplicados em {name}")
         rows.extend(records)
@@ -46,7 +53,7 @@ def summarize(folder):
     summary["rps_alvo"] = summary.index.get_level_values("segundo")
     for frame, filename in [(data, "consultas"), (summary.reset_index(), "por-segundo")]:
         frame.to_csv(
-            folder / f"{filename}.csv",
+            output / f"{filename}.csv",
             index=False,
             encoding="utf-8-sig",
             sep=";",

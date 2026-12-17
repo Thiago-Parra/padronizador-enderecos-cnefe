@@ -55,7 +55,9 @@ def endpoint(provider):
     return url, sign
 
 
-def stop_reason(pending, recent, idle):
+def stop_reason(pending, recent, idle, *, errors=0, ten_errors=False):
+    if ten_errors:
+        return "10 erros acumulados" if errors >= 10 else ""
     if pending >= 200:
         return "200 consultas em voo"
     if idle >= 15:
@@ -65,7 +67,9 @@ def stop_reason(pending, recent, idle):
     return ""
 
 
-async def run(provider, folder):
+async def run(provider, folder, ten_errors=False):
+    if ten_errors and provider != "hf":
+        raise ValueError("O ensaio de dez erros é exclusivo do Space.")
     url, sign = endpoint(provider)
     queries = json.loads((ROOT / "deployment/queries.json").read_text(encoding="utf8"))
     bodies = [json.dumps(q, ensure_ascii=False).encode() for q in queries]
@@ -76,7 +80,9 @@ async def run(provider, folder):
         "ambiente id segundo rps_alvo amostra uf rua inicio_utc previsto_s inicio_s fim_s "
         "atraso_ms latencia_ms em_voo http valido erro retry_after server_timing"
     ).split()
-    limits = httpx.Limits(max_connections=200, max_keepalive_connections=120)
+    errors = 0
+    # Evita que a fila do cliente limite os disparos após a 200ª pendência.
+    limits = httpx.Limits(max_connections=5050 if ten_errors else 200, max_keepalive_connections=120)
     async with httpx.AsyncClient(
         limits=limits, timeout=65, headers={"Content-Type": "application/json"}
     ) as client:
@@ -86,7 +92,7 @@ async def run(provider, folder):
             start = last_ok = clock()
 
             async def send(number, second, planned):
-                nonlocal last_ok
+                nonlocal last_ok, errors
                 idx = (number - 1) % len(queries)
                 body = bodies[idx]
                 headers = sign(body)
@@ -111,6 +117,8 @@ async def run(provider, folder):
                 end = clock()
                 if valid:
                     last_ok = end
+                else:
+                    errors += 1
                 recent.append((end, valid))
                 writer.writerow(
                     [
@@ -148,13 +156,25 @@ async def run(provider, folder):
                     if task.done():
                         pending.remove(task)
                         task.result()
-                reason = stop_reason(len(pending), [ok for _, ok in recent], now - last_ok)
+                reason = stop_reason(
+                    len(pending),
+                    [ok for _, ok in recent],
+                    now - last_ok,
+                    errors=errors,
+                    ten_errors=ten_errors,
+                )
                 if reason:
                     break
                 submitted += 1
                 pending.add(asyncio.create_task(send(submitted, second, planned)))
             await asyncio.gather(*pending)
-            summary = dict(ambiente=provider, enviadas=submitted, parada=reason or "completo")
+            summary = dict(
+                ambiente=provider,
+                enviadas=submitted,
+                parada=reason or "completo",
+                erros=errors,
+                dez_erros=ten_errors,
+            )
             (folder / f"{provider}.json").write_text(json.dumps(summary), encoding="utf8")
             print(summary, flush=True)
 
@@ -162,8 +182,9 @@ async def run(provider, folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executar", action="store_true", required=True)
+    parser.add_argument("--dez-erros", action="store_true")
     parser.add_argument("ambiente", choices=TARGETS)
     parser.add_argument("pasta", type=Path)
     args = parser.parse_args()
     args.pasta.mkdir(parents=True, exist_ok=True)
-    asyncio.run(run(args.ambiente, args.pasta))
+    asyncio.run(run(args.ambiente, args.pasta, args.dez_erros))

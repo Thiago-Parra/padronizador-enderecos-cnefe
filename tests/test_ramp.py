@@ -16,3 +16,9 @@ def test_stop_conditions():
     assert stop_reason(0, [], 15)
     assert stop_reason(1, [False] * 27 + [True] * 3, 0)
     assert not stop_reason(1, [False] * 26 + [True] * 4, 0)
+
+
+def test_ten_errors_only():
+    assert not stop_reason(250, [False] * 9, 20, errors=9, ten_errors=True)
+    for errors in (10, 11):
+        assert stop_reason(0, [], 0, errors=errors, ten_errors=True) == "10 erros acumulados"
