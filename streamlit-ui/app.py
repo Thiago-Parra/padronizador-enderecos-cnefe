@@ -218,7 +218,7 @@ st.html("""
 <style>
 [data-testid="stMainBlockContainer"] {padding:3.7rem 2.5vw 1rem}
 [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] {gap:.35rem}
-[data-testid="stMainBlockContainer"] h1 {font-size:1.6rem; padding:0}
+[data-testid="stMainBlockContainer"] h1 {font-size:1.6rem; padding:0 0 .5rem}
 [data-testid="stForm"] {padding:.45rem 1rem}
 .tempos {font-size:.9rem}
 .tempos > span {float:left; margin:.3rem 1rem .4rem 0}
@@ -256,7 +256,7 @@ st.html("""
 </style>
 """)
 
-st.title("Consulta de endereços")
+st.title("Padronização de Endereços")
 description = "Ambiente de execução"
 if API_URL == NATIONAL_HYBRID_API:
     description = "CNEFE 2022 · 27 UFs · Busca híbrida"
