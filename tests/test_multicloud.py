@@ -138,6 +138,11 @@ def test_storage_versions(ui):
     assert warnings == ["encoder"] and rows[0]["ID"] == "7"
     changed = {"versoes": dict(hf["versoes"], manifesto="z")}
     assert ui.version_differences(hf, changed)[1] == ["manifesto"]
+    rows, warnings = ui.version_differences(
+        [{"id": "7", "resultado": changed}, {"id": "7", "resultado": hf}],
+        [{"id": "7", "resultado": hf}, {"id": "7", "resultado": hf}],
+    )
+    assert warnings == ["manifesto"] and rows[0]["Linha"] == 1
 
 
 def test_display_timings(ui):
@@ -148,6 +153,7 @@ def test_display_timings(ui):
 
 def test_streamlit_comparison(ui, monkeypatch, client):
     testing = pytest.importorskip("streamlit.testing.v1")
+    aws_versions = {"tfidf": "municipal", "particao": "D"}
 
     def fake(targets, endpoint, payload, *args):
         result = client.post(endpoint, json=payload)
@@ -157,7 +163,7 @@ def test_streamlit_comparison(ui, monkeypatch, client):
         ]
         if isinstance(replies[0].body, dict):
             replies[0].body["versoes"].update(tfidf="memoria", particao="A")
-            replies[1].body["versoes"].update(tfidf="municipal", particao="D")
+            replies[1].body["versoes"].update(aws_versions)
         return replies
 
     monkeypatch.setenv("AWS_PROFILE", "cnefe")
@@ -171,7 +177,9 @@ def test_streamlit_comparison(ui, monkeypatch, client):
     app.text_input[2].set_value("Rua Barsil")
     app.button[0].click().run()
     assert not app.exception and len(app.subheader) == 2
-    assert any(node.label == "Diferenças de armazenamento" for node in app.expander)
+    assert not any(
+        node.label in ("Diferenças de armazenamento", "Detalhes das versões") for node in app.expander
+    )
     assert not any("versão" in msg.value for msg in app.warning)
     timing = next(node.proto.body for node in app.get("html") if "Tempos por etapa" in node.proto.body)
     assert "<th>Etapa</th>" in timing
@@ -195,6 +203,11 @@ def test_streamlit_comparison(ui, monkeypatch, client):
         assert table.index(">Número<") < table.index(">Complemento<") < table.index(">Bairro<")
         assert table.index("legenda") > table.index("</table>")
     assert any("equivalentes" in message.value for message in app.success)
+    aws_versions["encoder"] = "outra-revisao"
+    app.button[0].click().run()
+    assert not app.exception and any("encoder" in msg.value for msg in app.warning)
+    assert any(node.label == "Detalhes das versões" for node in app.expander)
+    assert app.dataframe[0].value["Campo"].tolist() == ["encoder"]
     app.radio[1].set_value("Lote CSV").run()
     import base64
 

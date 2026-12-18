@@ -173,15 +173,9 @@ def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
                 differences, fields = version_differences(*(r.body for r in replies))
                 if fields:
                     st.warning("Verifique as diferenças de versão em " + ", ".join(fields) + ".")
-                if differences:
-                    with st.expander("Detalhes das versões" if fields else "Diferenças de armazenamento"):
-                        if not fields:
-                            st.caption(
-                                "O Hugging Face usa TF-IDF em memória e a AWS usa arquivos por município. "
-                                "Essa organização altera o catálogo e o identificador do manifesto."
-                            )
+                    with st.expander("Detalhes das versões"):
                         st.dataframe(
-                            differences,
+                            [row for row in differences if row["Campo"] in fields],
                             column_config={"a": replies[0].provider, "b": replies[1].provider},
                             hide_index=True,
                             width="stretch",

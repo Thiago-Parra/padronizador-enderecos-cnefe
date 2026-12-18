@@ -233,8 +233,12 @@ def version_differences(left, right):
 
     def metadata(body):
         if isinstance(body, list):
-            return {item["id"]: (item.get("resultado") or {}).get("versoes") or {} for item in body}
-        return {None: body.get("versoes") or {}}
+            # O lote conserva a ordem da entrada e permite IDs repetidos.
+            return {
+                (position, item["id"]): (item.get("resultado") or {}).get("versoes") or {}
+                for position, item in enumerate(body, 1)
+            }
+        return {(None, None): body.get("versoes") or {}}
 
     first, second = metadata(left), metadata(right)
     differences, warnings = [], set()
@@ -253,8 +257,8 @@ def version_differences(left, right):
             if field not in expected:
                 warnings.add(field)
             row = {"Campo": field, "a": a.get(field, "—"), "b": b.get(field, "—")}
-            if item is not None:
-                row = {"ID": item, **row}
+            if item[0] is not None:
+                row = {"Linha": item[0], "ID": item[1], **row}
             differences.append(row)
     return differences, sorted(warnings)
 
