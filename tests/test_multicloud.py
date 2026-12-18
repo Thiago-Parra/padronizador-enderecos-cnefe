@@ -156,6 +156,9 @@ def test_streamlit_comparison(ui, monkeypatch, client):
     monkeypatch.setattr(ui, "consult", fake)
     app = testing.AppTest.from_file("streamlit-ui/app.py", default_timeout=20).run()
     app.radio[0].set_value(ui.BOTH).run()
+    assert [field.label for field in app.text_input][-3:] == [
+        "Complemento (opcional)", "Bairro (opcional)", "CEP (opcional)"
+    ]
     app.text_input[2].set_value("Rua Barsil")
     app.button[0].click().run()
     assert not app.exception and len(app.subheader) == 2

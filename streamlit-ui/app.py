@@ -617,13 +617,13 @@ with st.form("address"):
     uf = state.text_input("UF", "SP", max_chars=2)
     municipality = city.text_input("Município", "Araçatuba", max_chars=150)
     street = road.text_input("Logradouro", placeholder="Ex.: RUA BARSIL", max_chars=300)
-    neighborhood, postcode, extra, count, search = st.columns(
-        [3, 1.7, 3, 1.8, 2.5], vertical_alignment="bottom"
+    numero = number.text_input("Número (opcional)", max_chars=100)
+    extra, neighborhood, postcode, count, search = st.columns(
+        [3, 3, 1.7, 1.8, 2.5], vertical_alignment="bottom"
     )
+    complemento = extra.text_input("Complemento (opcional)", max_chars=300)
     bairro = neighborhood.text_input("Bairro (opcional)", max_chars=200)
     cep = postcode.text_input("CEP (opcional)")
-    numero = number.text_input("Número (opcional)", max_chars=100)
-    complemento = extra.text_input("Complemento (opcional)", max_chars=300)
     limit = count.number_input("Máx. sugestões", 1, 10, 10, key="individual_limit")
     with search:
         submitted = st.form_submit_button("Buscar logradouro", type="primary", width="stretch")
