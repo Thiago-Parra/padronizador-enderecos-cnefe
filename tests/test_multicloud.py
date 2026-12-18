@@ -57,6 +57,17 @@ def test_compact_files_are_mandatory(tmp_path):
 
 @pytest.fixture
 def ui(monkeypatch):
+    # AppTest simula o registro de componentes v2 e não executa JavaScript.
+    # Simulamos a seleção pelo navegador, mantendo a decodificação real.
+    from types import SimpleNamespace
+
+    import streamlit as st
+
+    monkeypatch.setattr(
+        st.components.v2, "component",
+        lambda *args, **kwargs: lambda **options: SimpleNamespace(content=st.session_state.get("csv_test")),
+    )
+    st.cache_resource.clear()
     monkeypatch.syspath_prepend(str(Path("streamlit-ui").resolve()))
     monkeypatch.setenv("CNEFE_API_TOKEN", "token-somente-hf")
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "TESTKEY")
@@ -132,6 +143,15 @@ def test_streamlit_comparison(ui, monkeypatch, client):
     assert not app.exception and len(app.subheader) == 2
     assert any("equivalentes" in message.value for message in app.success)
     app.radio[1].set_value("Lote CSV").run()
+    import base64
+
+    app.session_state["csv_test"] = base64.b64encode(b"x" * 65537).decode()
+    app.run()
+    assert app.error and "64 KiB" in app.error[0].value
+    raw = "id;uf;municipio;logradouro\n1;SP;Araçatuba;RUA BRASIL".encode("utf-8-sig")
+    app.session_state["csv_test"] = base64.b64encode(raw).decode()
+    app.run()
+    assert any(f"{len(raw)} bytes" in caption.value for caption in app.caption)
     payload = {
         "enderecos": [
             {"id": "1", "endereco": {"uf": "SP", "municipio": "Araçatuba", "logradouro": "RUA BRASIL"}}

@@ -1,3 +1,4 @@
+import base64
 import csv
 import io
 import json
@@ -236,17 +237,74 @@ else:
     st.caption("Ambiente de execução · Hugging Face. Comparação disponível após configurar a AWS.")
 
 
+# No iframe do Space, o navegador pode bloquear o cookie XSRF do upload
+# HTTP. Transmita os CSVs pequenos pelo canal da própria sessão Streamlit.
+@st.cache_resource
+def get_csv_picker():
+    return st.components.v2.component(
+        "csv_picker",
+        html='<input type="file" accept=".csv" aria-label="Arquivo CSV"><div role="status"></div>',
+        css="input {font: inherit; max-width:100%} div {margin-top: .4rem}",
+        js="""
+    export default function(component) {
+        const {parentElement, setStateValue, data} = component;
+        const input = parentElement.querySelector("input");
+        const status = parentElement.querySelector("div");
+        input.onchange = () => {
+            const file = input.files[0];
+            if (!file || !file.name.toLowerCase().endsWith(".csv") ||
+                !file.size || file.size > data.limit) {
+                status.textContent = "Selecione um CSV não vazio de até " + data.limit / 1024 + " KiB.";
+                setStateValue("content", null);
+                return;
+            }
+            status.textContent = "Lendo arquivo…";
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (input.files[0] !== file) return;
+                status.textContent = "";
+                setStateValue("content", reader.result.split(",")[1]);
+            };
+            reader.onerror = () => {
+                status.textContent = "Não foi possível ler o arquivo.";
+                setStateValue("content", null);
+            };
+            reader.readAsDataURL(file);
+        };
+    }
+    """,
+    )
+
+
+def read_csv_upload(label, key, limit):
+    st.write(label)
+    result = get_csv_picker()(key=key, data={"limit": limit}, on_content_change=lambda: None)
+    encoded = result.content
+    if not encoded:
+        return None
+    try:
+        if not isinstance(encoded, str) or len(encoded) > 4 * ((limit + 2) // 3):
+            raise ValueError
+        raw = base64.b64decode(encoded, validate=True)
+        if not 0 < len(raw) <= limit:
+            raise ValueError
+        raw.decode("utf-8-sig")
+    except ValueError:
+        st.error(f"Selecione um CSV UTF-8 válido de até {limit // 1024} KiB.")
+        return None
+    st.caption(f"CSV recebido · {len(raw)} bytes")
+    return raw
+
+
 def run_csv_batch():
     st.caption("CSV UTF-8 com até 20 linhas. Colunas obrigatórias: id, uf, municipio, logradouro.")
     st.caption("Colunas opcionais: bairro, cep, numero. Use vírgula ou ponto e vírgula como separador.")
-    upload = st.file_uploader("Arquivo de endereços", type="csv")
+    upload = read_csv_upload("Arquivo de endereços", "batch_csv", 65536)
     limit = st.number_input("Máximo de correspondências por endereço", 1, 10, 10, key="batch_limit")
     if st.button("Consultar lote", disabled=upload is None, type="primary"):
         st.session_state.pop("batch_rows", None)
         try:
-            if upload.size > 65536:
-                raise ValueError("O arquivo deve ter até 64 KiB.")
-            content = upload.getvalue().decode("utf-8-sig")
+            content = upload.decode("utf-8-sig")
             header = next((line for line in content.splitlines() if line.strip()), "")
             delimiter = ";" if header.count(";") > header.count(",") else ","
             reader = csv.DictReader(io.StringIO(content), delimiter=delimiter, strict=True)
@@ -351,7 +409,7 @@ def run_jobs():
         "Inclua id único, uf, municipio e logradouro. Opcionais: bairro, cep e numero."
     )
     st.caption("Use dados de demonstração. Disponível por 24 horas. Arquivos privados com expiração no S3.")
-    file = st.file_uploader("CSV para processamento assíncrono", type="csv")
+    file = read_csv_upload("CSV para processamento assíncrono", "job_csv", 1048576)
     limit = st.number_input("Máximo de correspondências", 1, 10, 10, key="job_limit")
     with st.expander("Retomar um trabalho"):
         with st.form("resume", clear_on_submit=True):
@@ -363,9 +421,6 @@ def run_jobs():
                 st.session_state.job_key = token
     new = st.button("Enviar novo trabalho", disabled=file is None, type="primary")
     if new:
-        if file.size > 1048576:
-            st.error("O arquivo excede 1 MiB.")
-            return
         st.session_state.job_key = secrets.token_hex(32)
     key = st.session_state.get("job_key")
     if not key:
@@ -375,7 +430,7 @@ def run_jobs():
         st.code(key, language=None)
     try:
         if new or st.button("Repetir envio interrompido com a mesma chave", disabled=file is None):
-            job_request(JOBS_URL, key, "enviar", file.getvalue(), limit)
+            job_request(JOBS_URL, key, "enviar", file, limit)
         st.button("Atualizar andamento")
         status = job_request(JOBS_URL, key, "status")
         st.caption("Trabalho " + status["job_id"])
