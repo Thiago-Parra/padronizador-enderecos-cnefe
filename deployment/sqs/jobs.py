@@ -11,6 +11,7 @@ import re
 import time
 
 SIZE = 100
+GROUPS = 4
 REQUIRED = {"id", "uf", "municipio", "logradouro"}
 OPTIONAL = {"bairro", "cep", "numero"}
 
@@ -128,10 +129,12 @@ def submit(table, s3, bucket, job, secret, data, limit):
     s3.put_object(Bucket=bucket, Key=job + "/entrada.csv", Body=data, ContentType="text/csv")
     queue = boto3.client("sqs")
     # Repetir o POST com a mesma chave permite concluir uma publicação interrompida.
-    for start in range(0, len(rows), int(item.get("tamanho_lote", 20))):
+    size = int(item.get("tamanho_lote", 20))
+    for index, start in enumerate(range(0, len(rows), size)):
         queue.send_message(
             QueueUrl=os.environ["INPUT"],
-            MessageGroupId="nacional",
+            # Grupos compartilhados limitam também o paralelismo entre arquivos.
+            MessageGroupId=f"csv-{index % GROUPS}",
             MessageDeduplicationId=f"{job}-{start}",
             MessageBody=json.dumps(dict(job_id=job, start=start)),
         )
@@ -173,16 +176,19 @@ def consume(message, invoke, make_event, attempt):
             item = table.update_item(
                 Key=key,
                 UpdateExpression="SET done.#part=:yes, #s=:s ADD processados :n, falhas :f",
-                ConditionExpression="attribute_not_exists(done.#part)",
+                ConditionExpression="attribute_not_exists(done.#part) AND #s IN (:waiting, :s)",
                 ExpressionAttributeNames={"#part": str(start), "#s": "status"},
                 ExpressionAttributeValues={
                     ":yes": True,
+                    ":waiting": "aguardando",
                     ":s": "processando",
                     ":n": len(rows),
                     ":f": failures,
                 },
                 ReturnValues="ALL_NEW",
             )["Attributes"]
+        # ALL_NEW inclui as somas atômicas dos outros grupos. O último a
+        # terminar reúne os fragmentos pelo deslocamento original no arquivo.
         if item["processados"] == item["total"]:
 
             def parts():
@@ -199,16 +205,24 @@ def consume(message, invoke, make_event, attempt):
             table.update_item(
                 Key=key,
                 UpdateExpression="SET #s=:s",
+                ConditionExpression="#s=:running",
                 ExpressionAttributeNames={"#s": "status"},
-                ExpressionAttributeValues={":s": "concluido"},
+                ExpressionAttributeValues={":s": "concluido", ":running": "processando"},
             )
+    except table.meta.client.exceptions.ConditionalCheckFailedException:
+        # Outra entrega confirmou o bloco ou o trabalho já foi encerrado.
+        current = read_job(table, job)
+        if current and (current["status"] in ("falhou", "concluido") or str(start) in current["done"]):
+            return
+        raise
     except Exception:
         if attempt >= 3:
             table.update_item(
                 Key=key,
                 UpdateExpression="SET #s=:s",
                 ExpressionAttributeNames={"#s": "status"},
-                ExpressionAttributeValues={":s": "falhou"},
+                ConditionExpression="#s <> :finished",
+                ExpressionAttributeValues={":s": "falhou", ":finished": "concluido"},
             )
         raise
 

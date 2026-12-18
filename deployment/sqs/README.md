@@ -38,6 +38,10 @@ Cada bloco usa uma chamada à rota AWS `/internal/csv` da função de inferênci
 Atualize a função convencional e o alias SnapStart ativo antes da fila.
 Arquivos antigos mantêm a divisão em blocos de 20. A rota síncrona continua
 limitada a 20. O limite de correspondências vale por endereço.
+Quatro grupos FIFO compartilhados distribuem os blocos em rodízio. O gatilho
+limita o consumo a quatro execuções simultâneas. Cada consumidor aguarda uma
+inferência, totalizando até oito execuções regionais para esse fluxo. A cota
+de dez deixa margem de duas execuções, sem reserva exclusiva.
 O consumidor registra cada bloco uma vez no DynamoDB, consolida pela ordem
 original e preserva uma linha para cada erro ou ausência de resultados.
 Repita um envio interrompido com o mesmo arquivo, limite e chave. Uma chave
@@ -70,7 +74,7 @@ se necessário. O arquivo local permanece até ser excluído. Não há isolament
 entre usuários nem consulta remota por UUID. Use dados sintéticos na demonstração.
 
 As filas privadas usam criptografia gerenciada pelo SQS. Entrada e saída
-retêm mensagens por até 24 horas. Uma falha técnica pode bloquear o único grupo
+retêm mensagens por até 24 horas. Uma falha técnica pode bloquear o respectivo grupo
 de entrada pelo tempo de invisibilidade de 30 minutos. Após três recebimentos
 sem sucesso, o SQS encaminha a mensagem à fila de falhas, com retenção de
 72 horas. Erros por endereço seguem no resultado do lote. Não há reenvio

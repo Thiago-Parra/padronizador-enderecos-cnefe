@@ -135,6 +135,8 @@ Resources:
       FunctionName: !Ref Worker
       EventSourceArn: !GetAtt Input.Arn
       BatchSize: 1
+      ScalingConfig:
+        MaximumConcurrency: 4
       Enabled: !If [Consume, true, false]
 Outputs:
   JobsEndpoint:
