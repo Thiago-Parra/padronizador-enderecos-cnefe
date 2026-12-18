@@ -140,6 +140,12 @@ def test_storage_versions(ui):
     assert ui.version_differences(hf, changed)[1] == ["manifesto"]
 
 
+def test_display_timings(ui):
+    reply = ui.Reply(ui.HF, 246, 200, 1, {}, "api;dur=100")
+    assert reply.display_timings() == {"api": 100, "sobrecarga": 146, "total": 246}
+    assert ui.Reply(ui.HF, 246, 200, 1).display_timings() == {"total": 246}
+
+
 def test_streamlit_comparison(ui, monkeypatch, client):
     testing = pytest.importorskip("streamlit.testing.v1")
 
@@ -170,7 +176,11 @@ def test_streamlit_comparison(ui, monkeypatch, client):
     timing = next(node.proto.body for node in app.get("html") if "Tempos por etapa" in node.proto.body)
     assert "<th>Etapa</th>" in timing
     assert 'aria-describedby="tempo-api"' in timing
-    assert 'aria-describedby="tempo-api"' in timing.rsplit("<tr>", 1)[-1]
+    api, overhead, total = timing.split("<tr>")[-3:]
+    assert "Processamento da API" in api and "<td>5.10</td><td>8.00</td>" in api
+    assert "Sobrecarga de comunicação e infraestrutura" in overhead
+    assert "<td>6.90</td><td>4.00</td>" in overhead
+    assert "Tempo total da chamada" in total and "<td>12.00</td><td>12.00</td>" in total
     assert timing.index("tempo-carga_uf") < timing.index("tempo-tfidf_municipal")
     assert 'role="tooltip" id="tempo-api"' in timing
     assert "Tempo total dentro da API" in timing

@@ -40,6 +40,15 @@ class Reply:
             for name, ms in re.findall(r"(?:^|,\s*)([a-z_0-9]+);dur=([0-9]+(?:\.[0-9]+)?)", self.timing)
         }
 
+    def display_timings(self):
+        """Inclui o tempo observado pelo cliente mesmo sem Server-Timing."""
+        stages = self.stages()
+        api = stages.get("api")
+        if api is not None and self.milliseconds >= api:
+            stages["sobrecarga"] = self.milliseconds - api
+        stages["total"] = self.milliseconds
+        return stages
+
 
 def retry_delay(response):
     value = response.headers.get("Retry-After", "")

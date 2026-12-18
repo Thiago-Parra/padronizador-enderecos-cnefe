@@ -115,6 +115,14 @@ STAGE_HELP = {
     "artefato_localizacoes": "Leitura das localidades e dos CEPs em um arquivo preparado para acelerar a consulta.",
     "atributos": "Cálculo das características usadas para ordenar os candidatos, como semelhança do nome e concordância de bairro e CEP.",
     "api": "Tempo total dentro da API. Já inclui as etapas anteriores e exclui o trânsito pela rede até o Streamlit.",
+    "sobrecarga": "Diferença entre o tempo da chamada e o processamento da última tentativa. Inclui rede, infraestrutura e eventuais tentativas anteriores.",
+    "total": "Tempo medido pelo Streamlit até receber a resposta completa, sem incluir a exibição no navegador.",
+}
+
+TIMING_SUMMARY = {
+    "api": "Processamento da API",
+    "sobrecarga": "Sobrecarga de comunicação e infraestrutura",
+    "total": "Tempo total da chamada",
 }
 
 
@@ -123,20 +131,22 @@ def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
     timed = [r for r in replies if r.attempts]
     if timed:
         total = " · ".join(f"{escape(r.provider)} — {r.milliseconds:.0f} ms" for r in timed)
-        timings = [r.stages() for r in timed]
-        stages = list(dict.fromkeys(stage for measurements in timings for stage in measurements))
-        # O segundo ambiente pode informar etapas exclusivas após o total do primeiro.
-        stages.sort(key=lambda stage: stage == "api")
+        timings = [r.display_timings() for r in timed]
+        # Reunir as etapas exclusivas dos dois ambientes antes do resumo.
+        stages = list(dict.fromkeys(k for t in timings for k in t if k not in TIMING_SUMMARY))
+        stages.extend(TIMING_SUMMARY)
         details = ""
         if stages:
             headers = "".join(f"<th>{escape(r.provider)} (ms)</th>" for r in timed)
             rows = ""
             for stage in stages:
-                values = "".join(f"<td>{measurements.get(stage, '—')}</td>" for measurements in timings)
+                values = "".join(
+                    f"<td>{t[stage]:.2f}</td>" if stage in t else "<td>—</td>" for t in timings
+                )
                 help_text = escape(STAGE_HELP.get(stage, "Tempo informado pela API para esta etapa."))
                 rows += (
                     f'<tr><th scope="row" tabindex="0" aria-describedby="tempo-{escape(stage)}">'
-                    f'{escape(stage)} <span aria-hidden="true">ⓘ</span>'
+                    f'{escape(TIMING_SUMMARY.get(stage, stage))} <span aria-hidden="true">ⓘ</span>'
                     f'<span role="tooltip" id="tempo-{escape(stage)}">{help_text}</span></th>{values}</tr>'
                 )
             details = (
@@ -226,6 +236,8 @@ st.html("""
 .tempos {font-size:.9rem}
 .tempos > span {float:left; margin:.3rem 1rem .4rem 0}
 .tempos tbody tr {cursor:help}
+.tempos tbody tr:nth-last-child(3) > * {border-top:2px solid #8095a6}
+.tempos tbody tr:last-child > * {font-weight:700}
 .tempos tbody th {position:relative; font-weight:400}
 .tempos tbody th:focus-visible {outline:2px solid #3387bc}
 .tempos [role="tooltip"] {display:none; position:absolute; z-index:5; left:0; bottom:100%;
