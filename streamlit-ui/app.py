@@ -123,13 +123,16 @@ def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
     timed = [r for r in replies if r.attempts]
     if timed:
         total = " · ".join(f"{escape(r.provider)} — {r.milliseconds:.0f} ms" for r in timed)
-        stages = list(dict.fromkeys(stage for r in timed for stage in r.stages()))
+        timings = [r.stages() for r in timed]
+        stages = list(dict.fromkeys(stage for measurements in timings for stage in measurements))
+        # O segundo ambiente pode informar etapas exclusivas após o total do primeiro.
+        stages.sort(key=lambda stage: stage == "api")
         details = ""
         if stages:
             headers = "".join(f"<th>{escape(r.provider)} (ms)</th>" for r in timed)
             rows = ""
             for stage in stages:
-                values = "".join(f"<td>{r.stages().get(stage, '—')}</td>" for r in timed)
+                values = "".join(f"<td>{measurements.get(stage, '—')}</td>" for measurements in timings)
                 help_text = escape(STAGE_HELP.get(stage, "Tempo informado pela API para esta etapa."))
                 rows += (
                     f'<tr><th scope="row" tabindex="0" aria-describedby="tempo-{escape(stage)}">'

@@ -145,7 +145,10 @@ def test_streamlit_comparison(ui, monkeypatch, client):
 
     def fake(targets, endpoint, payload, *args):
         result = client.post(endpoint, json=payload)
-        replies = [ui.Reply(label, 12, 200, 1, result.json(), "api;dur=5.1") for label in targets]
+        timings = ["fila;dur=0.1, api;dur=5.1", "carga_uf;dur=1, tfidf_municipal;dur=2, api;dur=8"]
+        replies = [
+            ui.Reply(label, 12, 200, 1, result.json(), timings[i]) for i, label in enumerate(targets)
+        ]
         if isinstance(replies[0].body, dict):
             replies[0].body["versoes"].update(tfidf="memoria", particao="A")
             replies[1].body["versoes"].update(tfidf="municipal", particao="D")
@@ -167,6 +170,8 @@ def test_streamlit_comparison(ui, monkeypatch, client):
     timing = next(node.proto.body for node in app.get("html") if "Tempos por etapa" in node.proto.body)
     assert "<th>Etapa</th>" in timing
     assert 'aria-describedby="tempo-api"' in timing
+    assert 'aria-describedby="tempo-api"' in timing.rsplit("<tr>", 1)[-1]
+    assert timing.index("tempo-carga_uf") < timing.index("tempo-tfidf_municipal")
     assert 'role="tooltip" id="tempo-api"' in timing
     assert "Tempo total dentro da API" in timing
     tables = [node.proto.body for node in app.get("html") if 'class="cnefe"' in node.proto.body]
