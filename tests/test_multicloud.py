@@ -141,7 +141,8 @@ def test_streamlit_comparison(ui, monkeypatch, client):
     app.text_input[2].set_value("Rua Barsil")
     app.button[0].click().run()
     assert not app.exception and len(app.subheader) == 2
-    tables = [node.proto.body for node in app.get("html") if "<table>" in node.proto.body]
+    assert any("Tempos por etapa" in node.proto.body and "<th>Etapa</th>" in node.proto.body for node in app.get("html"))
+    tables = [node.proto.body for node in app.get("html") if 'class="cnefe"' in node.proto.body]
     assert len(tables) == 2
     for table in tables:
         assert 'colspan="3">Logradouro' in table and "Título" in table
@@ -149,6 +150,7 @@ def test_streamlit_comparison(ui, monkeypatch, client):
         assert "Distrito" not in table and "Subdistrito" not in table
         assert 'class="extra" rowspan="2" scope="col">Baixa confiança' in table
         assert "Origem da Recuperação" in table and "Correspondência" in table
+        assert table.index(">Número<") < table.index(">Complemento<") < table.index(">Bairro<")
         assert table.index("legenda") > table.index("</table>")
     assert any("equivalentes" in message.value for message in app.success)
     app.radio[1].set_value("Lote CSV").run()

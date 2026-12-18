@@ -28,6 +28,7 @@ class AddressInput(BaseModel):
                 "municipio": "Araçatuba",
                 "logradouro": "R. Dr. José Bonifácio",
                 "numero": " 0012  a ",
+                "complemento": " bloco  b, apto 03 ",
                 "bairro": None,
                 "cep": None,
             }
@@ -38,6 +39,9 @@ class AddressInput(BaseModel):
     logradouro: str = Field(min_length=1, max_length=300)
     bairro: str | None = Field(default=None, max_length=200)
     numero: str | None = Field(default=None, max_length=100)
+    complemento: str | None = Field(
+        default=None, max_length=300, description="Apenas formatado, sem validação no CNEFE."
+    )
     cep: str | None = Field(
         default=None,
         description="Oito dígitos, com hífen opcional. Um CEP inválido é ignorado e gera o aviso cep_invalido_ignorado.",
@@ -59,7 +63,7 @@ class AddressInput(BaseModel):
             raise ValueError("Campo obrigatório não pode conter somente espaços")
         return value
 
-    @field_validator("bairro", "numero", "cep")
+    @field_validator("bairro", "numero", "complemento", "cep")
     @classmethod
     def optional_blank(cls, value: str | None) -> str | None:
         return value if value and value.strip() else None
@@ -106,6 +110,8 @@ class Candidate(BaseModel):
 class StandardizationResponse(BaseModel):
     situacao: Literal["correspondencia_exata_logradouro", "candidatos", "sem_resultados", "fora_cobertura"]
     numero_formatado: str | None
+    complemento_formatado: str | None
+    tratamento_complemento: Literal["apenas_formatado", "nao_informado"]
     tratamento_numero: Literal["apenas_formatado", "nao_informado"]
     candidatos: list[Candidate]
     avisos: list[str]

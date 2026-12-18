@@ -129,6 +129,8 @@ class NationalEngine:
             return StandardizationResponse(
                 situacao="fora_cobertura",
                 numero_formatado=number,
+                complemento_formatado=format_number(address.complemento),
+                tratamento_complemento="apenas_formatado" if address.complemento else "nao_informado",
                 tratamento_numero="apenas_formatado" if number is not None else "nao_informado",
                 candidatos=[],
                 avisos=["uf_sem_referencia_disponivel"],

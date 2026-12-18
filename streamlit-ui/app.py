@@ -99,23 +99,24 @@ def request_results(payload, endpoint="/v1/padronizar"):
 
 def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
     successful = [r for r in replies if r.ok]
+    timed = [r for r in replies if r.attempts]
+    if timed:
+        total = " · ".join(f"{escape(r.provider)} — {r.milliseconds:.0f} ms" for r in timed)
+        stages = list(dict.fromkeys(stage for r in timed for stage in r.stages()))
+        details = ""
+        if stages:
+            headers = "".join(f"<th>{escape(r.provider)} (ms)</th>" for r in timed)
+            rows = ""
+            for stage in stages:
+                values = "".join(f"<td>{r.stages().get(stage, '—')}</td>" for r in timed)
+                rows += f"<tr><td>{escape(stage)}</td>{values}</tr>"
+            details = (
+                f"<details><summary>Tempos por etapa</summary><table><thead><tr><th>Etapa</th>{headers}"
+                f"</tr></thead><tbody>{rows}</tbody></table>"
+                "<small>Etapas da última tentativa. O total inclui rede e novas tentativas.</small></details>"
+            )
+        st.html(f'<div class="tempos"><span>Tempo total · {total}</span>{details}</div>')
     if len(replies) == 2:
-        stages = list(dict.fromkeys(stage for r in replies for stage in r.stages()))
-        metrics = {
-            "Tempo total (ms)": [round(r.milliseconds, 2) if r.attempts else None for r in replies],
-            "Tentativas": [r.attempts for r in replies],
-            **{stage + " (ms)": [r.stages().get(stage) for r in replies] for stage in stages},
-        }
-        with st.expander("Comparar tempos por etapa"):
-            st.dataframe(
-                [{"Métrica": name, HF: values[0], AWS: values[1]} for name, values in metrics.items()],
-                hide_index=True,
-                width="stretch",
-            )
-            st.caption(
-                "Total medido no servidor do Streamlit, incluindo rede e novas tentativas. "
-                "As etapas correspondem à última tentativa de cada API."
-            )
         if len(successful) == 2:
             delta, versions = compare(*(r.body for r in replies))
             if delta == 0:
@@ -135,15 +136,6 @@ def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
             st.info("Comparação indisponível. É preciso receber duas respostas válidas.")
     for reply in replies:
         label = reply.provider
-        if len(replies) == 1 and reply.attempts:
-            duration, stages = st.columns([3, 1], vertical_alignment="center")
-            duration.caption(
-                f"Tempo de retorno da API ({label}) — {reply.milliseconds:.0f} ms "
-                f"incluindo rede · {reply.attempts} tentativa(s)"
-            )
-            if reply.timing:
-                with stages.popover("Tempos por etapa"):
-                    st.code(reply.timing.replace(", ", "\n"), language=None)
         if reply.ok:
             continue
         if reply.status == 429:
@@ -187,6 +179,13 @@ st.html("""
 [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] {gap:.35rem}
 [data-testid="stMainBlockContainer"] h1 {font-size:1.6rem; padding:0}
 [data-testid="stForm"] {padding:.45rem 1rem}
+.tempos {font-size:.9rem}
+.tempos span {float:left; margin:.3rem 1rem .4rem 0}
+.tempos summary {cursor:pointer; display:inline-block; border:1px solid #8095a6; border-radius:7px; padding:.25rem .65rem}
+.tempos details table {clear:both; margin:.5rem 0; font-variant-numeric:tabular-nums}
+.tempos table :is(td,th) {padding:.18rem .75rem; text-align:right}
+.tempos table :is(td,th):first-child {text-align:left}
+.tempos::after {content:""; display:block; clear:both}
 .cnefe .grade {overflow:auto; max-height:65vh; border-radius:8px; border:1px solid #bdccd4}
 .cnefe table {width:100%; font-size:.84rem; line-height:1.25; border-collapse:separate; border-spacing:0}
 .cnefe table :is(td,th) {padding:3px 8px; vertical-align:middle; border:0; border-right:1px solid #18304a19;
@@ -209,17 +208,17 @@ st.html("""
 </style>
 """)
 
-title, description = st.columns([1, 1], vertical_alignment="center")
-title.title("Consulta de endereços")
+st.title("Consulta de endereços")
+description = "Ambiente de execução"
 if API_URL == NATIONAL_HYBRID_API:
-    description.caption("CNEFE 2022 · 27 UFs · Busca híbrida")
+    description = "CNEFE 2022 · 27 UFs · Busca híbrida"
 elif API_URL == NATIONAL_API:
-    description.caption("CNEFE 2022 · 27 UFs · Busca TF-IDF")
+    description = "CNEFE 2022 · 27 UFs · Busca TF-IDF"
 elif API_URL in {STATE_API, HYBRID_STATE_API}:
     strategy = "Híbrida" if API_URL == HYBRID_STATE_API else "TF-IDF"
-    description.caption(f"CNEFE 2022 · 645 municípios de São Paulo · Busca {strategy}")
+    description = f"CNEFE 2022 · 645 municípios de São Paulo · Busca {strategy}"
 elif API_URL == PILOT_API:
-    description.caption("CNEFE 2022 · Piloto em Araçatuba, Birigui e Campinas")
+    description = "CNEFE 2022 · Piloto em Araçatuba, Birigui e Campinas"
 
 
 def require_panel_access(verifier):
@@ -259,14 +258,14 @@ verifier = os.getenv("CNEFE_PANEL_HASH")
 local_profile = os.getenv("AWS_PROFILE") == "cnefe" and not os.getenv("SPACE_ID")
 dedicated = os.getenv("CNEFE_INVOKE_KEY_ID") and os.getenv("CNEFE_INVOKE_SECRET")
 if AWS_URL and LAMBDA_URL.fullmatch(AWS_URL) and (local_profile or (dedicated and verifier)):
-    choice = environment.radio("Ambiente de execução", [HF, AWS, BOTH], horizontal=True)
+    choice = environment.radio(description, [HF, AWS, BOTH], horizontal=True)
     if choice != HF:
         if not local_profile:
             require_panel_access(verifier)
         targets = {AWS: AWS_URL} if choice == AWS else {HF: API_URL, AWS: AWS_URL}
 
 else:
-    st.caption("Ambiente de execução · Hugging Face. Comparação disponível após configurar a AWS.")
+    environment.caption(description + " · Hugging Face")
 
 
 # No iframe do Space, o navegador pode bloquear o cookie XSRF do upload
@@ -331,7 +330,7 @@ def read_csv_upload(label, key, limit):
 def run_csv_batch():
     st.caption("CSV UTF-8 · Até 20 endereços. Para até 1.000, selecione AWS Lambda → CSV assíncrono.")
     st.caption(
-        "Obrigatórias: id, uf, municipio, logradouro. Opcionais: bairro, cep, numero. Separe por vírgula ou ponto e vírgula."
+        "Obrigatórias: id, uf, municipio, logradouro. Opcionais: bairro, cep, numero e complemento. Separe por vírgula ou ponto e vírgula."
     )
     upload = read_csv_upload("Arquivo de endereços", "batch_csv", 65536)
     limit = st.number_input("Máximo de correspondências por endereço", 1, 10, 10, key="batch_limit")
@@ -345,7 +344,7 @@ def run_csv_batch():
             required = {"id", "uf", "municipio", "logradouro"}
             if not required.issubset(reader.fieldnames or []):
                 raise ValueError("Inclua as colunas id, uf, municipio e logradouro.")
-            fields = ("uf", "municipio", "logradouro", "bairro", "cep", "numero")
+            fields = ("uf", "municipio", "logradouro", "bairro", "cep", "numero", "complemento")
             items = []
             for row in reader:
                 identifier = (row.get("id") or "").strip()
@@ -380,7 +379,9 @@ def render_table(items, batch=False):
 
     headers = (heading("ID") if batch else "") + heading("Ordem")
     headers += '<th scope="colgroup" colspan="3">Logradouro</th>'
-    headers += "".join(heading(x) for x in ("Bairro", "Município", "UF", "Compatibilidade estimada"))
+    headers += "".join(
+        heading(x) for x in ("Número", "Complemento", "Bairro", "Município", "UF", "Compatibilidade estimada")
+    )
     headers += "".join(heading(x, True) for x in ("Score de Ordenação", "Baixa confiança", "Avisos"))
     headers += '<th class="extra" scope="colgroup" colspan="2">Origem da Recuperação</th>'
     headers += '<th class="extra" scope="colgroup" colspan="5">Correspondência</th>'
@@ -395,7 +396,7 @@ def render_table(items, batch=False):
         prefix = [item["id"]] if batch else []
         if not result.get("candidatos"):
             message = item.get("erro") or result.get("situacao", "Sem resultados")
-            rows.append(f'<tr><td>{escape(str(item["id"]))}</td><td colspan="8">{escape(message)}</td></tr>')
+            rows.append(f'<tr><td>{escape(str(item["id"]))}</td><td colspan="10">{escape(message)}</td></tr>')
         for rank, c in enumerate(result.get("candidatos", []), 1):
             low = c["baixa_confianca"]
             probability = c["probabilidade"]
@@ -405,6 +406,8 @@ def render_table(items, batch=False):
                 c["tipo_logradouro"],
                 c["titulo_logradouro"],
                 c["nome_logradouro"],
+                result.get("numero_formatado"),
+                result.get("complemento_formatado"),
                 c["bairro"],
                 c["municipio"],
                 c["uf"],
@@ -446,6 +449,7 @@ def render_batch(reply):
             "situacao": result.get("situacao", "erro"),
             "erro": item["erro"],
             "numero_formatado": result.get("numero_formatado"),
+            "complemento_formatado": result.get("complemento_formatado"),
             "avisos_consulta": ", ".join(result.get("avisos", [])),
         }
         candidates = result.get("candidatos") or []
@@ -466,6 +470,11 @@ def render_batch(reply):
     origin_columns = ["origens_recuperacao_municipio", "origens_recuperacao_logradouro"]
     if all(column in columns for column in origin_columns):
         columns = [column for column in columns if column not in origin_columns] + origin_columns
+    if "logradouro" in columns:
+        formatted = ["numero_formatado", "complemento_formatado"]
+        columns = [name for name in columns if name not in formatted]
+        pos = columns.index("logradouro") + 1
+        columns[pos:pos] = formatted
     render_table(reply.body, batch=True)
     writer = csv.DictWriter(output, fieldnames=columns)
     writer.writeheader()
@@ -491,7 +500,7 @@ def run_jobs():
     st.subheader("Processamento em segundo plano")
     st.caption(
         "CSV UTF-8 de até 1 MiB e 1.000 linhas, com vírgula ou ponto e vírgula. "
-        "Inclua id único, uf, municipio e logradouro. Opcionais: bairro, cep e numero."
+        "Inclua id único, uf, municipio e logradouro. Opcionais: bairro, cep, numero e complemento."
     )
     st.caption("Use dados de demonstração. Disponível por 24 horas. Arquivos privados com expiração no S3.")
     file = read_csv_upload("CSV para processamento assíncrono", "job_csv", 1048576)
@@ -556,16 +565,17 @@ if mode == "Lote CSV":
     st.stop()
 
 with st.form("address"):
-    state, city, road = st.columns([1, 3, 6])
+    state, city, road, number = st.columns([1, 3, 6, 2])
     uf = state.text_input("UF", "SP", max_chars=2)
     municipality = city.text_input("Município", "Araçatuba", max_chars=150)
     street = road.text_input("Logradouro", placeholder="Ex.: RUA BARSIL", max_chars=300)
-    neighborhood, postcode, number, count, search = st.columns(
-        [3, 1.7, 1.6, 1.7, 2], vertical_alignment="bottom"
+    neighborhood, postcode, extra, count, search = st.columns(
+        [3, 1.7, 3, 1.8, 2.5], vertical_alignment="bottom"
     )
     bairro = neighborhood.text_input("Bairro (opcional)", max_chars=200)
     cep = postcode.text_input("CEP (opcional)")
     numero = number.text_input("Número (opcional)", max_chars=100)
+    complemento = extra.text_input("Complemento (opcional)", max_chars=300)
     limit = count.number_input("Máx. sugestões", 1, 10, 10, key="individual_limit")
     with search:
         submitted = st.form_submit_button("Buscar logradouro", type="primary", width="stretch")
@@ -584,6 +594,7 @@ payload = {
     "bairro": bairro.strip() or None,
     "cep": cep.strip() or None,
     "numero": numero.strip() or None,
+    "complemento": complemento.strip() or None,
 }
 
 
@@ -598,8 +609,6 @@ def render_result(result):
     elif status == "correspondencia_exata_logradouro":
         st.caption("Logradouro com correspondência exata.")
 
-    if result["numero_formatado"]:
-        st.text(f"Número apenas formatado: {result['numero_formatado']}")
     if result["candidatos"]:
         render_table([{"resultado": result}])
 

@@ -13,7 +13,7 @@ import time
 SIZE = 100
 GROUPS = 4
 REQUIRED = {"id", "uf", "municipio", "logradouro"}
-OPTIONAL = {"bairro", "cep", "numero"}
+OPTIONAL = {"bairro", "cep", "numero", "complemento"}
 
 
 def parse_csv(data):
@@ -52,9 +52,9 @@ def cell(value):
 
 def export(rows):
     fields = (
-        "id situacao erro numero_formatado avisos_consulta versoes ordem uf municipio distrito "
+        "id situacao erro avisos_consulta versoes ordem uf municipio distrito "
         "subdistrito bairro tipo_logradouro titulo_logradouro nome_logradouro logradouro "
-        "probabilidade score_ordenacao baixa_confianca correspondencias origem_campos "
+        "numero_formatado complemento_formatado probabilidade score_ordenacao baixa_confianca correspondencias origem_campos "
         "origens_recuperacao_municipio origens_recuperacao_logradouro avisos"
     ).split()
     output = io.StringIO()
@@ -70,6 +70,7 @@ def export(rows):
                 "ordem": rank if candidate else "",
                 "situacao": result.get("situacao", "erro"),
                 "numero_formatado": result.get("numero_formatado"),
+                "complemento_formatado": result.get("complemento_formatado"),
                 "avisos_consulta": result.get("avisos"),
                 "versoes": result.get("versoes"),
             }

@@ -154,7 +154,8 @@ def test_http_contract(client):
         {"uf": "XX"},
         {"numero": 123},
         {"municipio": " "},
-        {"complemento": "APTO"},
+        {"complemento": 123},
+        {"campo_desconhecido": "APTO"},
     ],
 )
 def test_invalid_input(client, change):
@@ -163,6 +164,19 @@ def test_invalid_input(client, change):
     )
     assert r.status_code == 422
     assert "RUA BRASIL" not in r.text
+
+
+def test_complement_is_only_formatted(client):
+    query = {"uf": "SP", "municipio": "Araçatuba", "logradouro": "RUA BARSIL"}
+    original = client.post("/v1/padronizar", json=query).json()
+    assert original["complemento_formatado"] is None
+    result = client.post(
+        "/v1/padronizar", json={**query, "numero": " 001  b ", "complemento": "  bloco  ç\t apto 03-A  "}
+    ).json()
+    assert result["numero_formatado"] == "001 B"
+    assert result["complemento_formatado"] == "BLOCO Ç APTO 03-A"
+    assert result["tratamento_complemento"] == "apenas_formatado"
+    assert result["candidatos"] == original["candidatos"]
 
 
 def test_logs_exclude_addresses(client, caplog):

@@ -329,6 +329,8 @@ class SearchEngine:
         return StandardizationResponse(
             situacao=status,
             numero_formatado=number,
+            complemento_formatado=format_number(input_data.complemento),
+            tratamento_complemento="apenas_formatado" if input_data.complemento else "nao_informado",
             tratamento_numero="apenas_formatado" if number is not None else "nao_informado",
             candidatos=outputs,
             avisos=warnings,
