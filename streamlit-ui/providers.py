@@ -219,6 +219,37 @@ def score_delta(left, right):
     return maximum
 
 
+def version_differences(left, right):
+    """Separa a partição municipal da AWS de mudanças nos artefatos de inferência."""
+
+    def metadata(body):
+        if isinstance(body, list):
+            return {item["id"]: (item.get("resultado") or {}).get("versoes") or {} for item in body}
+        return {None: body.get("versoes") or {}}
+
+    first, second = metadata(left), metadata(right)
+    differences, warnings = [], set()
+    for item in dict.fromkeys([*first, *second]):
+        a, b = first.get(item, {}), second.get(item, {})
+        # O manifesto inclui a disposição física dos arquivos de cada UF.
+        layouts = {(v.get("particao", "A"), v.get("tfidf")) for v in (a, b)}
+        expected = (
+            {"manifesto", "particao", "catalogo", "tfidf"}
+            if layouts == {("A", "memoria"), ("D", "municipal")}
+            else set()
+        )
+        for field in sorted(a.keys() | b.keys()):
+            if a.get(field) == b.get(field) and (field in a) == (field in b):
+                continue
+            if field not in expected:
+                warnings.add(field)
+            row = {"Campo": field, "a": a.get(field, "—"), "b": b.get(field, "—")}
+            if item is not None:
+                row = {"ID": item, **row}
+            differences.append(row)
+    return differences, sorted(warnings)
+
+
 def compare(left, right):
     """Compara resposta integral em ordem, separando metadados operacionais."""
 

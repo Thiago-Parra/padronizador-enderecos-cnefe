@@ -21,6 +21,7 @@ from providers import (
     consult,
     job_request,
     verify_password,
+    version_differences,
 )
 from streamlit.components.v1 import html as browser_component
 
@@ -156,7 +157,22 @@ def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
                     f"(tolerância de {SCORE_TOLERANCE:g})."
                 )
             if not versions:
-                st.warning("Os metadados de versão das APIs são diferentes.")
+                differences, fields = version_differences(*(r.body for r in replies))
+                if fields:
+                    st.warning("Verifique as diferenças de versão em " + ", ".join(fields) + ".")
+                if differences:
+                    with st.expander("Detalhes das versões" if fields else "Diferenças de armazenamento"):
+                        if not fields:
+                            st.caption(
+                                "O Hugging Face usa TF-IDF em memória e a AWS usa arquivos por município. "
+                                "Essa organização altera o catálogo e o identificador do manifesto."
+                            )
+                        st.dataframe(
+                            differences,
+                            column_config={"a": replies[0].provider, "b": replies[1].provider},
+                            hide_index=True,
+                            width="stretch",
+                        )
         else:
             st.info("Comparação indisponível. É preciso receber duas respostas válidas.")
     for reply in replies:

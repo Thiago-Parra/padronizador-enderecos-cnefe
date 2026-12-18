@@ -126,12 +126,30 @@ def test_transport(ui, monkeypatch):
     assert not ui.LAMBDA_URL.fullmatch(aws + ".invalid")
 
 
+def test_storage_versions(ui):
+    hf = {"versoes": {"tfidf": "memoria", "manifesto": "x", "encoder": "1"}}
+    aws = {"versoes": {"tfidf": "municipal", "particao": "D", "manifesto": "y", "encoder": "1"}}
+    rows, warnings = ui.version_differences(hf, aws)
+    assert not warnings and len(rows) == 3
+    aws["versoes"]["encoder"] = "2"
+    rows, warnings = ui.version_differences(
+        [{"id": "7", "resultado": aws}], [{"id": "7", "resultado": hf}]
+    )
+    assert warnings == ["encoder"] and rows[0]["ID"] == "7"
+    changed = {"versoes": dict(hf["versoes"], manifesto="z")}
+    assert ui.version_differences(hf, changed)[1] == ["manifesto"]
+
+
 def test_streamlit_comparison(ui, monkeypatch, client):
     testing = pytest.importorskip("streamlit.testing.v1")
 
     def fake(targets, endpoint, payload, *args):
         result = client.post(endpoint, json=payload)
-        return [ui.Reply(label, 12, 200, 1, result.json(), "api;dur=5.1") for label in targets]
+        replies = [ui.Reply(label, 12, 200, 1, result.json(), "api;dur=5.1") for label in targets]
+        if isinstance(replies[0].body, dict):
+            replies[0].body["versoes"].update(tfidf="memoria", particao="A")
+            replies[1].body["versoes"].update(tfidf="municipal", particao="D")
+        return replies
 
     monkeypatch.setenv("AWS_PROFILE", "cnefe")
     monkeypatch.delenv("SPACE_ID", raising=False)
@@ -141,6 +159,8 @@ def test_streamlit_comparison(ui, monkeypatch, client):
     app.text_input[2].set_value("Rua Barsil")
     app.button[0].click().run()
     assert not app.exception and len(app.subheader) == 2
+    assert any(node.label == "Diferenças de armazenamento" for node in app.expander)
+    assert not any("versão" in msg.value for msg in app.warning)
     timing = next(node.proto.body for node in app.get("html") if "Tempos por etapa" in node.proto.body)
     assert "<th>Etapa</th>" in timing
     assert 'aria-describedby="tempo-api"' in timing
