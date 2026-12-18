@@ -25,7 +25,8 @@ def normalize_spaces(text: str) -> str:
 
 
 def format_number(text: str | None) -> str | None:
-    return normalize_spaces(text).upper() or None if text is not None else None
+    """Remove o prefixo de zeros e espaços do número ou complemento."""
+    return normalize_spaces(text or "").lstrip("0 ").upper() or None
 
 
 def normalize(text: str | None) -> str:

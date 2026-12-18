@@ -16,11 +16,11 @@ Content-Type: application/json
 
 {"uf":"SP","municipio":"São Paulo","logradouro":"RUA BRASIL"}
 
-### A referência não contém busca por número; zeros iniciais são preservados.
+### Número e complemento perdem zeros e espaços iniciais. Zeros internos permanecem.
 POST http://127.0.0.1:7860/v1/padronizar
 Content-Type: application/json
 
-{"uf":"SP","municipio":"Araçatuba","logradouro":"R. Brasil","numero":"0002 / b"}
+{"uf":"SP","municipio":"Araçatuba","logradouro":"R. Brasil","numero":"0002 / b","complemento":"000  apto 03"}
 
 ### Prontidão, distinta de saúde do processo.
 GET http://127.0.0.1:7860/prontidao

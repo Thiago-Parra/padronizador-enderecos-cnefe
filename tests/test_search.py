@@ -9,7 +9,16 @@ from address_standardizer.schemas import AddressInput
 
 @pytest.mark.parametrize(
     "number,expected",
-    [(" 001-a / 02 ", "001-A / 02"), ("  s/n  ", "S/N"), ("  0 a  ", "0 A"), (None, None), ("", None)],
+    [
+        (" 001-a / 02 ", "1-A / 02"),
+        ("  s/n  ", "S/N"),
+        ("  0 a  ", "A"),
+        (" 000  0012   b ", "12 B"),
+        ("000", None),
+        ("000A", "A"),
+        (None, None),
+        ("", None),
+    ],
 )
 def test_number_formatting(number, expected):
     assert format_number(number) == expected
@@ -140,7 +149,7 @@ def test_http_contract(client):
         json={"uf": "SP", "municipio": "Araçatuba", "logradouro": "RUA BRASIL", "numero": " 001 a "},
     )
     assert r.status_code == 200
-    assert r.json()["numero_formatado"] == "001 A"
+    assert r.json()["numero_formatado"] == "1 A"
     assert "COD_UNICO_ENDERECO" not in r.text
     assert "logradouro_id" not in r.text
     assert client.get("/docs").status_code == 200
@@ -171,9 +180,9 @@ def test_complement_is_only_formatted(client):
     original = client.post("/v1/padronizar", json=query).json()
     assert original["complemento_formatado"] is None
     result = client.post(
-        "/v1/padronizar", json={**query, "numero": " 001  b ", "complemento": "  bloco  ç\t apto 03-A  "}
+        "/v1/padronizar", json={**query, "numero": " 001  b ", "complemento": " 000  bloco  ç\t apto 03-A  "}
     ).json()
-    assert result["numero_formatado"] == "001 B"
+    assert result["numero_formatado"] == "1 B"
     assert result["complemento_formatado"] == "BLOCO Ç APTO 03-A"
     assert result["tratamento_complemento"] == "apenas_formatado"
     assert result["candidatos"] == original["candidatos"]

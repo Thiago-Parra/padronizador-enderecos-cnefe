@@ -81,7 +81,7 @@ def smoke(url, emulator=False):
     )
     if (
         [item["id"] for item in batch] != ["0", "1", "2"]
-        or single["numero_formatado"] != "001 B"
+        or single["numero_formatado"] != "1 B"
         or not all(item["resultado"] and item["resultado"]["candidatos"] for item in batch)
         or "cep_invalido_ignorado" not in batch[1]["resultado"]["avisos"]
         or single != batch[0]["resultado"]

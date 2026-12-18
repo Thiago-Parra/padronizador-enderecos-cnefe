@@ -53,7 +53,7 @@ def test_national_routes_by_state(reference, tmp_path):
     assert engine.standardize(query).candidatos[0].municipio == "Araçatuba"
     missing = engine.standardize(query.model_copy(update={"uf": "AC", "numero": " 001 "}))
     assert missing.situacao == "fora_cobertura"
-    assert missing.numero_formatado == "001"
+    assert missing.numero_formatado == "1"
     assert set(engine.engines) == {"SP"}
 
 

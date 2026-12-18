@@ -326,11 +326,12 @@ class SearchEngine:
         if len({c["local"]["id"] for c in internal_candidates if c["exato"]}) > 1:
             warnings.append("logradouro_com_multiplas_localizacoes")
         number = format_number(input_data.numero)
+        complement = format_number(input_data.complemento)
         return StandardizationResponse(
             situacao=status,
             numero_formatado=number,
-            complemento_formatado=format_number(input_data.complemento),
-            tratamento_complemento="apenas_formatado" if input_data.complemento else "nao_informado",
+            complemento_formatado=complement,
+            tratamento_complemento="apenas_formatado" if complement else "nao_informado",
             tratamento_numero="apenas_formatado" if number is not None else "nao_informado",
             candidatos=outputs,
             avisos=warnings,
