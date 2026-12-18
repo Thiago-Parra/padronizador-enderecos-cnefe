@@ -1,4 +1,8 @@
-# Reprodução
+# Reprodução do piloto de três municípios
+
+Para a versão nacional, consulte o [roteiro da pré-banca](prebanca.md),
+o [manifesto de produção](../deployment/release.json) e os
+[resultados nacionais](manual-review.md#teste-sintético-nacional).
 
 Execute os comandos na raiz. Substitua `cnefe` por `.\.venv\Scripts\cnefe.exe` no PowerShell sem ambiente ativado. Crie uma pasta nova ao refazer a preparação ou alterar a referência; não sobrescreva a versão congelada.
 
@@ -34,7 +38,7 @@ cnefe select
 
 Os comandos acima usam `artifacts/pilot` por padrão. Passe `--artifacts` em **todos** eles para outra versão. A busca de clusters testa k=8/16/32/64 e 1/2/4 sondagens, escolhendo recuperação, top1 e latência na validação. A comparação final das quatro estratégias usa top1, Recall@10 e memória, respeitando p95 local ≤1.000 ms e RSS ≤12 GB. Esse filtro local não substitui a carga pública.
 
-TF-IDF usa n-gramas de caracteres (3,5). O município aproximado usa TF-IDF (2,4) e distância de edição, restritos à UF; até três hipóteses são preservadas. A estratégia híbrida une os candidatos dos dois recuperadores e usa reciprocal rank fusion para limitar a saída a 100 por município. O ranqueador posterior aprende com os mesmos atributos e o mesmo protocolo em cada estratégia; similaridade de embedding fica zero no baseline TF-IDF.
+O TF-IDF usa n-gramas de caracteres de 3 a 5 para logradouros e de 2 a 4 para municípios. Na estratégia híbrida, a busca aproximada combina TF-IDF e MiniLM por fusão de posições recíprocas (RRF). Preserva até três municípios da UF e até 100 logradouros por município antes de expandir as localizações. No baseline TF-IDF, a similaridade de embedding fica em zero.
 
 MLflow registra parâmetros, hashes, métricas e relatórios em SQLite local (`mlflow.db`) e artefatos locais. Não é um serviço remoto:
 

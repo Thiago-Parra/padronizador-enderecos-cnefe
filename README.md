@@ -1,5 +1,5 @@
 ---
-title: Padronizador de endereços CNEFE
+title: Padronizador Enderecos CNEFE
 emoji: 🏘️
 colorFrom: blue
 colorTo: green
@@ -8,15 +8,26 @@ app_port: 7860
 pinned: false
 ---
 
-# Padronizador de endereços brasileiros — CNEFE
+# Padronizador Enderecos CNEFE
 
-Projeto de TCC do MBA em Machine Learning in Production da UFSCar. API FastAPI que procura **UF → município → logradouro** no CNEFE 2022, com a DTB 2022 para nomes territoriais. A versão piloto cobre **Araçatuba, Birigui e Campinas**. Prazo de pré-banca: **12/12/2026**.
+[Interface Streamlit](https://thiagoparra-padronizador-enderecos-cnefe-ui.hf.space/) · [API nacional](https://thiagoparra-padronizador-enderecos-cnefe-br-hibrido.hf.space/docs) · [Roteiro da pré-banca](docs/prebanca.md)
 
-O número é opcional e apenas formatado. A API não verifica imóveis, entregabilidade ou existência do endereço completo. Aproximações são sugestões; nenhuma correção é confirmada automaticamente. A grafia devolvida é a da referência, inclusive suas inconsistências.
+A API pública cobre 5.570 municípios da DTB 2022 nas 27 UFs. A busca aproximada combina TF-IDF e embeddings MiniLM para município e logradouro. Uma regressão logística calibrada ordena as sugestões. No [teste sintético nacional](docs/manual-review.md#teste-sintético-nacional), o primeiro logradouro foi correto em 97,12% dos casos com correspondente conhecido e o Recall@10 de logradouros distintos atingiu 98,86%. A revisão humana independente fica para trabalho futuro.
 
-## Executar nesta máquina
+Projeto de TCC do MBA em Machine Learning in Production da UFSCar. API FastAPI que procura **UF → município → logradouro** no CNEFE 2022, com a DTB 2022 para nomes territoriais. A versão piloto cobre **Araçatuba, Birigui e Campinas**. A pré-banca está prevista para **19/12/2026**.
 
-O ambiente `.venv` e os artefatos em `artifacts/pilot` foram preparados localmente. No PowerShell:
+Número e complemento são opcionais. A API remove zeros iniciais, elimina espaços excedentes e converte letras para maiúsculas. Esses campos não participam da busca. A API não verifica imóveis, entregabilidade ou existência do endereço completo. Aproximações são sugestões; nenhuma correção é confirmada automaticamente. A grafia devolvida é a da referência, inclusive suas inconsistências.
+
+## Implantação nacional
+
+A mesma aplicação atende ao Hugging Face e ao perfil AWS Lambda. O Streamlit
+mantém o Hugging Face aberto e permite à banca comparar resultados individuais
+e lotes com o Lambda em Ohio mediante senha. Consulte o [registro de verificação](docs/prebanca.md)
+e a [versão fixada dos artefatos](deployment/release.json).
+
+## Executar o piloto local de três municípios
+
+Prepare o ambiente e os [artefatos do piloto](docs/reproducibility.md) em `artifacts/pilot` antes de iniciar. No PowerShell:
 
 ```powershell
 .\.venv\Scripts\cnefe.exe serve
@@ -29,7 +40,7 @@ $query = @{uf='SP'; municipio='Araçatuba'; logradouro='R. Brasil'; numero=' 001
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:7860/v1/padronizar -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes(($query | ConvertTo-Json)))
 ```
 
-Entrada obrigatória: `uf`, `municipio`, `logradouro`. Entrada opcional: `bairro`, `numero`, `cep`. Número e CEP são **strings**. CEP aceita oito dígitos ou `00000-000`. Campos extras são rejeitados.
+Entrada obrigatória: `uf`, `municipio`, `logradouro`. Os campos opcionais são `bairro`, `numero`, `complemento`, `cep` (textos) e `max_correspondencias` (inteiro de 1 a 10, padrão 10). A API usa o CEP com oito dígitos ou no formato `00000-000`. Quando recebe um CEP inválido, realiza a consulta sem ele e inclui `cep_invalido_ignorado` em `avisos`, inclusive no resultado individual de um lote. CEP vazio, nulo ou omitido é considerado ausente sem aviso. Campos extras são rejeitados.
 
 Cada candidato traz componentes do logradouro, município, distrito, subdistrito, localidade, evidências, score de ordenação e probabilidade calibrada quando houver modelo aproximado. Regras exatas têm `probabilidade: null`. O score exato serve apenas ao desempate por bairro/CEP; ele não é probabilidade. Mais de uma localização pode ser válida.
 
@@ -44,7 +55,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-As versões resolvidas estão nos arquivos `requirements-*.lock`. O lock completo descreve o ambiente Windows de desenvolvimento; o Docker instala PyTorch CPU separadamente. O build Linux e a execução HTTP com os artefatos reais foram validados localmente; a implantação no Hugging Face permanece pendente.
+As versões resolvidas estão nos arquivos `requirements-*.lock`. O lock completo descreve o ambiente Windows de desenvolvimento; o Docker instala PyTorch CPU separadamente. A API nacional está publicada no Hugging Face em CPU Basic.
 
 ## Organização
 
@@ -70,7 +81,8 @@ Os ZIPs, XLS, ambiente virtual, amostras, artefatos e MLflow são ignorados pelo
 - [Operação, carga e diagnóstico de GPU](docs/operations.md)
 - [Marcos e pendências da pré-banca](docs/milestones.md)
 - [Convenções de nomes e compatibilidade](docs/conventions.md)
-- [Resultados da validação sintética](docs/results/validation.md)
-- [Estado da implementação e verificação local](docs/results/implementation.md)
+- [Indicadores sintéticos do piloto e da versão nacional](docs/manual-review.md)
+- [Contrato OpenAPI](docs/openapi.json)
+- [Experimentos registrados no MLflow](docs/mlflow.md)
 
-Os resultados sintéticos não substituem a avaliação humana. A aceitação pública de 1.000 ms deve ser medida no Space, a partir de outro computador, com a API pronta.
+O lote síncrono aceita até 20 endereços. Para arquivos maiores, o Streamlit oferece CSV assíncrono na AWS com acesso restrito, até 1.000 endereços e 1 MiB. O processamento usa lotes internos de até 100.

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Padronização de logradouros CNEFE",
-    "description": "Busca em UF → município → logradouro. Número apenas formatado. Cobertura piloto e confiança explícitas; não valida a existência de imóveis.",
+    "description": "Busca em UF → município → logradouro. Número apenas formatado. Cobertura e confiança explícitas; não valida a existência de imóveis.",
     "version": "0.1.0"
   },
   "paths": {
@@ -84,6 +84,51 @@
           }
         }
       }
+    },
+    "/v1/padronizar/lote": {
+      "post": {
+        "tags": [
+          "padronização"
+        ],
+        "summary": "Standardize Batch",
+        "operationId": "standardize_batch_v1_padronizar_lote_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BatchResult"
+                  },
+                  "type": "array",
+                  "title": "Response Standardize Batch V1 Padronizar Lote Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -132,17 +177,37 @@
             ],
             "title": "Numero"
           },
-          "cep": {
+          "complemento": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 32
+                "maxLength": 300
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Cep"
+            "title": "Complemento",
+            "description": "Apenas formatado, sem validação no CNEFE."
+          },
+          "cep": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cep",
+            "description": "Oito dígitos, com hífen opcional. Um CEP inválido é ignorado e gera o aviso cep_invalido_ignorado."
+          },
+          "max_correspondencias": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Correspondencias",
+            "default": 10
           }
         },
         "additionalProperties": false,
@@ -154,11 +219,92 @@
         ],
         "title": "AddressInput",
         "example": {
+          "complemento": " bloco  b, apto 03 ",
           "logradouro": "R. Dr. José Bonifácio",
           "municipio": "Araçatuba",
           "numero": " 0012  a ",
           "uf": "SP"
         }
+      },
+      "BatchInput": {
+        "properties": {
+          "enderecos": {
+            "items": {
+              "$ref": "#/components/schemas/BatchItem"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Enderecos"
+          },
+          "max_correspondencias": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Correspondencias",
+            "default": 10
+          }
+        },
+        "type": "object",
+        "required": [
+          "enderecos"
+        ],
+        "title": "BatchInput"
+      },
+      "BatchItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "endereco": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Endereco"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "endereco"
+        ],
+        "title": "BatchItem"
+      },
+      "BatchResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StandardizationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "erro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erro"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "BatchResult"
       },
       "Candidate": {
         "properties": {
@@ -232,6 +378,20 @@
             "minimum": 0.0,
             "title": "Score Ordenacao"
           },
+          "origens_recuperacao_logradouro": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Origens Recuperacao Logradouro"
+          },
+          "origens_recuperacao_municipio": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Origens Recuperacao Municipio"
+          },
           "probabilidade": {
             "anyOf": [
               {
@@ -271,6 +431,8 @@
           "correspondencias",
           "origem_campos",
           "score_ordenacao",
+          "origens_recuperacao_logradouro",
+          "origens_recuperacao_municipio",
           "baixa_confianca",
           "avisos"
         ],
@@ -311,6 +473,25 @@
               }
             ],
             "title": "Numero Formatado"
+          },
+          "complemento_formatado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complemento Formatado"
+          },
+          "tratamento_complemento": {
+            "type": "string",
+            "enum": [
+              "apenas_formatado",
+              "nao_informado"
+            ],
+            "title": "Tratamento Complemento"
           },
           "tratamento_numero": {
             "type": "string",
@@ -353,6 +534,8 @@
         "required": [
           "situacao",
           "numero_formatado",
+          "complemento_formatado",
+          "tratamento_complemento",
           "tratamento_numero",
           "candidatos",
           "avisos",

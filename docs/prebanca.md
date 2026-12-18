@@ -1,12 +1,51 @@
 # Versão da pré-banca de 19/12/2026
 
+## Roteiro de demonstração
+
+1. Abra a [interface](https://thiagoparra-padronizador-enderecos-cnefe-ui.hf.space/)
+   e confira a [prontidão nacional](https://thiagoparra-padronizador-enderecos-cnefe-br-hibrido.hf.space/prontidao).
+   Verifique as 27 UFs. Use o Hugging Face para a demonstração principal.
+2. Consulte **SP / Araçatuba / RUA BRASIL** com número `001 b` e complemento
+   `000 bloco  b`. Mostre a regra exata, as localizações e a formatação
+   para `1 B` e `BLOCO B`. A base não valida imóvel, número ou complemento.
+3. Consulte **RJ / rio jneiro / r s paulo** com CEP `123`. Mostre o aviso
+   de CEP ignorado e abra os detalhes da recuperação. Explique a busca
+   por até três municípios e a ordenação das sugestões pela regressão logística.
+   A probabilidade indica compatibilidade e pode haver várias respostas válidas.
+4. Se o acesso AWS estiver disponível, compare a mesma entrada nos dois ambientes.
+   Distinga o tempo dentro da API do tempo observado pelo Streamlit. A diferença
+   inclui rede e infraestrutura. Uma chamada isolada não estima o p95.
+5. Se a interface falhar, use o [Swagger da API nacional](https://thiagoparra-padronizador-enderecos-cnefe-br-hibrido.hf.space/docs).
+   Sem internet, inicie previamente `.\.venv\Scripts\cnefe.exe serve` na máquina
+   com `artifacts/pilot` preparado. Use [Swagger local](http://127.0.0.1:7860/docs)
+   com Araçatuba e compare `RUA BRASIL` e `R. Brasil`. O piloto usa outro
+   ranqueador e cobre apenas Araçatuba, Birigui e Campinas.
+
+## Conferência de 18/12/2026
+
+O [Space da API](https://huggingface.co/spaces/thiagoparra/padronizador-enderecos-cnefe-br-hibrido/commit/a18ed7a57c196ca19de1de789e6c26c230ecb5de),
+o Lambda convencional e o SnapStart (alias `live`, versão 5) passaram na
+verificação de prontidão, consulta individual e lote de três entradas de
+[`deployment/check.py`](../deployment/check.py). O desvio máximo nos scores
+foi inferior a 0,000001. O [Space da interface](https://huggingface.co/spaces/thiagoparra/padronizador-enderecos-cnefe-ui/commit/c1fe52f976c0f951645e6fd3286dbfed5920e1c1)
+estava ativo. Essas verificações não repetem o ensaio de carga nem o fluxo assíncrono.
+
+Ao discutir os [resultados nacionais](manual-review.md#teste-sintético-nacional),
+use 29.054 consultas sintéticas com correspondente conhecido para Top 1 e
+Recall@10. A precisão de 98,65% no corte de 0,59 diz respeito às primeiras
+sugestões aproximadas sem aviso. A cobertura nesse recorte foi de 90,37%.
+O piloto empatou em Top 1 entre TF-IDF e híbrido. A comparação nacional
+entre ranqueadores não demonstra superioridade da recuperação híbrida.
+
+## Registro histórico de 17/12/2026
+
 O código publicado em 17/12 corresponde ao commit `e7655f7744a80eb7c435db23545bc2dc7bdd55f1`.
 A tag `v1.0.0-prebanca` inclui também este registro. A única mudança de inferência
 desde a versão anterior foi reutilizar o vetor da rua dentro da consulta.
 Continuam sendo pesquisados até três municípios. A revisão humana fica como
 trabalho futuro. Os [indicadores de acerto](manual-review.md) são sintéticos.
 
-## Identificação dos artefatos
+### Identificação dos artefatos em 17/12
 
 * [Manifesto nacional](../deployment/release.json) com hashes estaduais e do encoder,
   revisão `19d579e69173f7f071b603c4f37cd1e97dcc79f4` do pacote CNEFE e DTB 2022.
@@ -27,7 +66,7 @@ trabalho futuro. Os [indicadores de acerto](manual-review.md) são sintéticos.
   em 21/12 às 00h de Brasília. A [exclusão da pilha](snapstart.md) está agendada
   para 00h05. Confirmar a execução após esse horário.
 
-## Verificação em produção
+### Verificação em produção em 17/12
 
 Tempos em ms no cliente local, incluindo rede. Cada célula mostra as três
 chamadas sequenciais em ordem, arredondadas. Os ambientes foram medidos

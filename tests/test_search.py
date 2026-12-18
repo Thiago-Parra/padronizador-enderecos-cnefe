@@ -1,10 +1,16 @@
 import json
 import sqlite3
+from pathlib import Path
 
 import pytest
 
 from address_standardizer.normalization import compare_field, format_number, normalize, street_hypotheses
 from address_standardizer.schemas import AddressInput
+
+
+def test_public_openapi_matches_documentation(client):
+    contract = Path(__file__).resolve().parents[1] / "docs" / "openapi.json"
+    assert client.get("/openapi.json").json() == json.loads(contract.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(

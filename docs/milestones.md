@@ -1,4 +1,10 @@
-# Marcos da pré-banca
+# Marcos da pré-banca de 19/12/2026
+
+O [roteiro e a verificação atualizados](prebanca.md) substituem o cronograma
+original abaixo. A avaliação desta etapa é sintética. A revisão humana foi
+transferida para trabalho futuro.
+
+## Planejamento original
 
 | Prazo em 2026 | Entrega verificável |
 |---|---|
@@ -10,10 +16,10 @@
 | 11/12 | Ensaio da apresentação e alternativa local |
 | 12/12 | Pré-banca |
 
-## Responsabilidades pendentes
+## Pendências registradas durante o piloto
 
-- **Pesquisador:** criar/contratar a conta PRO, criar o Space e o repositório; revisar as 500 consultas, resolver ambiguidades e registrar anotações. A aplicação local não depende da contratação.
-- **Validação no ambiente final:** confirmar build no Space, inicialização após suspensão, carga pública a 5 rps por 10 minutos e pico de 10 rps por 1 minuto. O build Docker Linux local já foi validado.
+- **Pesquisador:** revisar as 500 consultas, resolver ambiguidades e registrar anotações.
+- **Validação no ambiente final:** medir a retomada após suspensão. A API foi publicada em CPU Basic e passou pelo ensaio público sustentado com p95 de 229 ms. Os relatórios brutos ficam em `results/hf-*.json`.
 - **Outra máquina:** verificar a GTX 1070 Ti antes de fixar um ambiente CUDA.
 - **Entrega acadêmica:** revisar o protocolo com o orientador, congelar a versão escolhida, executar o teste final uma vez, escrever a análise e preparar a apresentação.
 
