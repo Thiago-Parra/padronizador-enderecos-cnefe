@@ -106,15 +106,16 @@ def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
             "Tentativas": [r.attempts for r in replies],
             **{stage + " (ms)": [r.stages().get(stage) for r in replies] for stage in stages},
         }
-        st.dataframe(
-            [{"Métrica": name, HF: values[0], AWS: values[1]} for name, values in metrics.items()],
-            hide_index=True,
-            width="stretch",
-        )
-        st.caption(
-            "Total medido no servidor do Streamlit, incluindo rede e novas tentativas. "
-            "As etapas correspondem à última tentativa de cada API."
-        )
+        with st.expander("Comparar tempos por etapa"):
+            st.dataframe(
+                [{"Métrica": name, HF: values[0], AWS: values[1]} for name, values in metrics.items()],
+                hide_index=True,
+                width="stretch",
+            )
+            st.caption(
+                "Total medido no servidor do Streamlit, incluindo rede e novas tentativas. "
+                "As etapas correspondem à última tentativa de cada API."
+            )
         if len(successful) == 2:
             delta, versions = compare(*(r.body for r in replies))
             if delta == 0:
@@ -135,12 +136,13 @@ def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
     for reply in replies:
         label = reply.provider
         if len(replies) == 1 and reply.attempts:
-            st.caption(
+            duration, stages = st.columns([3, 1], vertical_alignment="center")
+            duration.caption(
                 f"Tempo de retorno da API ({label}) — {reply.milliseconds:.0f} ms "
                 f"incluindo rede · {reply.attempts} tentativa(s)"
             )
             if reply.timing:
-                with st.expander("Tempos por etapa da consulta"):
+                with stages.popover("Tempos por etapa"):
                     st.code(reply.timing.replace(", ", "\n"), language=None)
         if reply.ok:
             continue
@@ -178,17 +180,46 @@ def recovery_sources(candidate, field="origens_recuperacao_logradouro"):
     return " + ".join(labels.get(source, source) for source in (sources or []))
 
 
-st.set_page_config(page_title="Padronizador Enderecos CNEFE", page_icon="📍")
-st.title("Consulta de endereços")
+st.set_page_config(page_title="Padronizador Enderecos CNEFE", page_icon="📍", layout="wide")
+st.html("""
+<style>
+[data-testid="stMainBlockContainer"] {padding:3.7rem 2.5vw 1rem}
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] {gap:.35rem}
+[data-testid="stMainBlockContainer"] h1 {font-size:1.6rem; padding:0}
+[data-testid="stForm"] {padding:.45rem 1rem}
+.cnefe .grade {overflow:auto; max-height:65vh; border-radius:8px; border:1px solid #bdccd4}
+.cnefe table {width:100%; font-size:.84rem; line-height:1.25; border-collapse:separate; border-spacing:0}
+.cnefe table :is(td,th) {padding:3px 8px; vertical-align:middle; border:0; border-right:1px solid #18304a19;
+ border-bottom:1px solid #18304a19; text-align:left; max-width:26rem; overflow-wrap:break-word}
+.cnefe table th {color:#fff; background:#193b51; text-align:center}
+.cnefe table thead {position:sticky; top:0; z-index:1}
+.cnefe table thead tr+tr th {background:#28566c}
+.cnefe :is(.alta,.baixa) {color:#153728}
+.cnefe .alta {background:#dcf5e6}
+.cnefe .baixa {background:#fff0b3; color:#573e06}
+.cnefe details {width:fit-content; margin:0 0 .4rem auto}
+.cnefe summary {cursor:pointer; font-size:.85rem; border:1px solid #8095a6; padding:.3rem .7rem; border-radius:7px}
+.cnefe summary::before {content:"Exibir "}
+.cnefe details[open] summary::before {content:"Ocultar "}
+.cnefe details:not([open]) + .grade .extra {display:none}
+.cnefe details[open] + .grade table {width:max-content; min-width:100%}
+.cnefe .legenda {display:flex; gap:.6rem; margin-top:.5rem; font-size:.8rem}
+.cnefe .legenda span {padding:.14rem .55rem; border-radius:5px}
+@media(max-width:760px) {.cnefe table {min-width:780px}}
+</style>
+""")
+
+title, description = st.columns([1, 1], vertical_alignment="center")
+title.title("Consulta de endereços")
 if API_URL == NATIONAL_HYBRID_API:
-    st.caption("CNEFE 2022 · 27 UFs · Busca híbrida")
+    description.caption("CNEFE 2022 · 27 UFs · Busca híbrida")
 elif API_URL == NATIONAL_API:
-    st.caption("CNEFE 2022 · 27 UFs · Busca TF-IDF")
+    description.caption("CNEFE 2022 · 27 UFs · Busca TF-IDF")
 elif API_URL in {STATE_API, HYBRID_STATE_API}:
     strategy = "Híbrida" if API_URL == HYBRID_STATE_API else "TF-IDF"
-    st.caption(f"CNEFE 2022 · 645 municípios de São Paulo · Busca {strategy}")
+    description.caption(f"CNEFE 2022 · 645 municípios de São Paulo · Busca {strategy}")
 elif API_URL == PILOT_API:
-    st.caption("CNEFE 2022 · Piloto em Araçatuba, Birigui e Campinas")
+    description.caption("CNEFE 2022 · Piloto em Araçatuba, Birigui e Campinas")
 
 
 def require_panel_access(verifier):
@@ -222,17 +253,18 @@ def require_panel_access(verifier):
     st.stop()
 
 
+environment, query_mode = st.columns([1, 1])
 targets = {HF: API_URL}
 verifier = os.getenv("CNEFE_PANEL_HASH")
 local_profile = os.getenv("AWS_PROFILE") == "cnefe" and not os.getenv("SPACE_ID")
 dedicated = os.getenv("CNEFE_INVOKE_KEY_ID") and os.getenv("CNEFE_INVOKE_SECRET")
 if AWS_URL and LAMBDA_URL.fullmatch(AWS_URL) and (local_profile or (dedicated and verifier)):
-    choice = st.radio("Ambiente de execução", [HF, AWS, BOTH], horizontal=True)
+    choice = environment.radio("Ambiente de execução", [HF, AWS, BOTH], horizontal=True)
     if choice != HF:
         if not local_profile:
             require_panel_access(verifier)
         targets = {AWS: AWS_URL} if choice == AWS else {HF: API_URL, AWS: AWS_URL}
-        st.caption("A consulta será enviada à AWS" + (" e ao Hugging Face." if choice == BOTH else "."))
+
 else:
     st.caption("Ambiente de execução · Hugging Face. Comparação disponível após configurar a AWS.")
 
@@ -297,8 +329,10 @@ def read_csv_upload(label, key, limit):
 
 
 def run_csv_batch():
-    st.caption("CSV UTF-8 com até 20 linhas. Colunas obrigatórias: id, uf, municipio, logradouro.")
-    st.caption("Colunas opcionais: bairro, cep, numero. Use vírgula ou ponto e vírgula como separador.")
+    st.caption("CSV UTF-8 · Até 20 endereços. Para até 1.000, selecione AWS Lambda → CSV assíncrono.")
+    st.caption(
+        "Obrigatórias: id, uf, municipio, logradouro. Opcionais: bairro, cep, numero. Separe por vírgula ou ponto e vírgula."
+    )
     upload = read_csv_upload("Arquivo de endereços", "batch_csv", 65536)
     limit = st.number_input("Máximo de correspondências por endereço", 1, 10, 10, key="batch_limit")
     if st.button("Consultar lote", disabled=upload is None, type="primary"):
@@ -316,7 +350,9 @@ def run_csv_batch():
             for row in reader:
                 identifier = (row.get("id") or "").strip()
                 if len(items) == 20 or not 1 <= len(identifier) <= 150:
-                    raise ValueError("Use até 20 linhas e um id de 1 a 150 caracteres em cada linha.")
+                    raise ValueError(
+                        "Use até 20 linhas com IDs de 1 a 150 caracteres. Para até 1.000, selecione AWS Lambda → CSV assíncrono."
+                    )
                 address = {field: (row.get(field) or "").strip() or None for field in fields}
                 items.append({"id": identifier, "endereco": address})
             if not items:
@@ -333,6 +369,72 @@ def run_csv_batch():
         for reply in show_replies(batch[1], batch[2], "/v1/padronizar/lote"):
             st.subheader(reply.provider)
             render_batch(reply)
+
+
+def render_table(items, batch=False):
+    """Alterna colunas no navegador, sem repetir consultas nem alterar o CSV."""
+
+    def heading(label, extra=False):
+        style = ' class="extra"' if extra else ""
+        return f'<th{style} rowspan="2" scope="col">{label}</th>'
+
+    headers = (heading("ID") if batch else "") + heading("Ordem")
+    headers += '<th scope="colgroup" colspan="3">Logradouro</th>'
+    headers += "".join(heading(x) for x in ("Bairro", "Município", "UF", "Compatibilidade estimada"))
+    headers += "".join(heading(x, True) for x in ("Score de Ordenação", "Baixa confiança", "Avisos"))
+    headers += '<th class="extra" scope="colgroup" colspan="2">Origem da Recuperação</th>'
+    headers += '<th class="extra" scope="colgroup" colspan="5">Correspondência</th>'
+    sub = "".join(f'<th scope="col">{x}</th>' for x in ("Tipo", "Título", "Nome"))
+    sub += "".join(
+        f'<th class="extra" scope="col">{x}</th>'
+        for x in ("Município", "Logradouro", "UF", "Município", "Logradouro", "Bairro", "CEP")
+    )
+    rows = []
+    for item in items:
+        result = item.get("resultado") or {}
+        prefix = [item["id"]] if batch else []
+        if not result.get("candidatos"):
+            message = item.get("erro") or result.get("situacao", "Sem resultados")
+            rows.append(f'<tr><td>{escape(str(item["id"]))}</td><td colspan="8">{escape(message)}</td></tr>')
+        for rank, c in enumerate(result.get("candidatos", []), 1):
+            low = c["baixa_confianca"]
+            probability = c["probabilidade"]
+            main = [
+                *prefix,
+                rank,
+                c["tipo_logradouro"],
+                c["titulo_logradouro"],
+                c["nome_logradouro"],
+                c["bairro"],
+                c["municipio"],
+                c["uf"],
+                f"{probability:.1%}".replace(".", ",") if probability is not None else "—",
+            ]
+            matches = c["correspondencias"]
+            warnings = list(dict.fromkeys([*(result.get("avisos", []) if batch else []), *c["avisos"]]))
+            details = [
+                f"{c['score_ordenacao']:.4f}".replace(".", ","),
+                "Sim" if low else "Não",
+                ", ".join(warnings),
+                recovery_sources(c, "origens_recuperacao_municipio"),
+                recovery_sources(c),
+                *(
+                    LABELS.get(matches[k], matches[k])
+                    for k in ("uf", "municipio", "logradouro", "bairro", "cep")
+                ),
+            ]
+            cells = "".join(f"<td>{escape(str(v or '—'))}</td>" for v in main)
+            cells += "".join(f'<td class="extra">{escape(str(v or "—"))}</td>' for v in details)
+            level = "baixa" if low else "alta"
+            rows.append(f'<tr class="{level}" title="Confiança {level}">{cells}</tr>')
+    st.html(f"""
+    <section class="cnefe">
+      <details><summary>colunas adicionais</summary></details>
+      <div class="grade" tabindex="0" role="region" aria-label="Sugestões">
+        <table><thead><tr>{headers}</tr><tr>{sub}</tr></thead><tbody>{"".join(rows)}</tbody></table>
+      </div>
+      <div class="legenda"><span class="alta">Alta confiança</span><span class="baixa">Baixa confiança</span></div>
+    </section>""")
 
 
 def render_batch(reply):
@@ -364,24 +466,7 @@ def render_batch(reply):
     origin_columns = ["origens_recuperacao_municipio", "origens_recuperacao_logradouro"]
     if all(column in columns for column in origin_columns):
         columns = [column for column in columns if column not in origin_columns] + origin_columns
-        headers = "".join(f'<th scope="col" rowspan="2">{escape(column)}</th>' for column in columns[:-2])
-        cells = "".join(
-            "<tr>"
-            + "".join(
-                f"<td>{escape(str(row[column])) if row.get(column) is not None else '—'}</td>"
-                for column in columns
-            )
-            + "</tr>"
-            for row in rows
-        )
-        st.html(
-            '<div style="overflow-x:auto"><table style="white-space:nowrap">'
-            f'<thead><tr>{headers}<th scope="colgroup" colspan="2">Origem da Recuperação</th></tr>'
-            f'<tr><th scope="col">Município</th><th scope="col">Logradouro</th></tr></thead>'
-            f"<tbody>{cells}</tbody></table></div>"
-        )
-    else:
-        st.dataframe(rows, hide_index=True, width="stretch")
+    render_table(reply.body, batch=True)
     writer = csv.DictWriter(output, fieldnames=columns)
     writer.writeheader()
     for row in rows:
@@ -462,7 +547,7 @@ def run_jobs():
 modes = ["Individual", "Lote CSV"]
 if list(targets) == [AWS] and LAMBDA_URL.fullmatch(JOBS_URL):
     modes.append("CSV assíncrono")
-mode = st.radio("Modo de consulta", modes, horizontal=True)
+mode = query_mode.radio("Modo de consulta", modes, horizontal=True)
 if mode == "CSV assíncrono":
     run_jobs()
     st.stop()
@@ -471,16 +556,19 @@ if mode == "Lote CSV":
     st.stop()
 
 with st.form("address"):
-    state, city = st.columns([1, 3])
+    state, city, road = st.columns([1, 3, 6])
     uf = state.text_input("UF", "SP", max_chars=2)
     municipality = city.text_input("Município", "Araçatuba", max_chars=150)
-    street = st.text_input("Logradouro", placeholder="Ex.: RUA BARSIL", max_chars=300)
-    neighborhood, postcode, number = st.columns(3)
+    street = road.text_input("Logradouro", placeholder="Ex.: RUA BARSIL", max_chars=300)
+    neighborhood, postcode, number, count, search = st.columns(
+        [3, 1.7, 1.6, 1.7, 2], vertical_alignment="bottom"
+    )
     bairro = neighborhood.text_input("Bairro (opcional)", max_chars=200)
     cep = postcode.text_input("CEP (opcional)")
     numero = number.text_input("Número (opcional)", max_chars=100)
-    limit = st.number_input("Máximo de correspondências", 1, 10, 10, key="individual_limit")
-    submitted = st.form_submit_button("Buscar logradouro", type="primary")
+    limit = count.number_input("Máx. sugestões", 1, 10, 10, key="individual_limit")
+    with search:
+        submitted = st.form_submit_button("Buscar logradouro", type="primary", width="stretch")
 
 if not submitted:
     st.stop()
@@ -508,68 +596,12 @@ def render_result(result):
     elif status == "sem_resultados":
         st.info("Nenhum logradouro encontrado.")
     elif status == "correspondencia_exata_logradouro":
-        st.success("Logradouro com correspondência exata.")
-    else:
-        st.info("Sugestões em ordem de compatibilidade.")
+        st.caption("Logradouro com correspondência exata.")
 
     if result["numero_formatado"]:
         st.text(f"Número apenas formatado: {result['numero_formatado']}")
-    fields = (
-        ("logradouro", "Logradouro"),
-        ("tipo_logradouro", "Tipo"),
-        ("titulo_logradouro", "T\u00edtulo"),
-        ("nome_logradouro", "Nome"),
-        ("uf", "UF"),
-        ("municipio", "Munic\u00edpio"),
-        ("distrito", "Distrito"),
-        ("subdistrito", "Subdistrito"),
-        ("bairro", "Bairro"),
-    )
-    match_fields = (
-        ("uf", "UF"),
-        ("municipio", "Munic\u00edpio"),
-        ("logradouro", "Logradouro"),
-        ("bairro", "Bairro"),
-        ("cep", "CEP"),
-    )
-    candidates = result["candidatos"]
-    if candidates:
-        headers = [
-            "Ordem",
-            *(label for _, label in fields),
-            "Score de ordena\u00e7\u00e3o",
-            "Compatibilidade estimada",
-            "Baixa confian\u00e7a",
-            "Avisos",
-        ]
-        main_headers = "".join(f'<th rowspan="2" scope="col">{escape(label)}</th>' for label in headers)
-        match_headers = "".join(f'<th scope="col">{escape(label)}</th>' for _, label in match_fields)
-        rows = []
-        for rank, candidate in enumerate(candidates, start=1):
-            probability = candidate["probabilidade"]
-            matches = candidate["correspondencias"]
-            values = [
-                rank,
-                *(candidate[field] or "\u2014" for field, _ in fields),
-                f"{candidate['score_ordenacao']:.4f}",
-                f"{probability:.1%}" if probability is not None else "\u2014",
-                "Sim" if candidate["baixa_confianca"] else "N\u00e3o",
-                ", ".join(candidate["avisos"]),
-                recovery_sources(candidate, "origens_recuperacao_municipio"),
-                recovery_sources(candidate),
-                *(LABELS.get(matches[field], matches[field]) for field, _ in match_fields),
-            ]
-            # A API fornece texto de referência. Escape todas as células antes de gerar HTML.
-            cells = "".join(f"<td>{escape(str(value))}</td>" for value in values)
-            rows.append(f"<tr>{cells}</tr>")
-        st.html(
-            '<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Sugest\u00f5es">'
-            '<table style="white-space:nowrap; width:max-content">'
-            f'<thead><tr>{main_headers}<th colspan="2" scope="colgroup">Origem da Recuperação</th>'
-            f'<th colspan="{len(match_fields)}" scope="colgroup">Correspond\u00eancia</th></tr>'
-            f'<tr><th scope="col">Município</th><th scope="col">Logradouro</th>{match_headers}</tr></thead>'
-            f"<tbody>{''.join(rows)}</tbody></table></div>"
-        )
+    if result["candidatos"]:
+        render_table([{"resultado": result}])
 
 
 for reply in show_replies(request_results(payload), payload):
