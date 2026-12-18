@@ -97,6 +97,26 @@ def request_results(payload, endpoint="/v1/padronizar"):
     return replies
 
 
+STAGE_HELP = {
+    "fila": "Tempo de espera até o motor de busca ficar livre para atender esta consulta.",
+    "carga_uf": "Carregamento dos dados e índices da UF quando ainda não estão disponíveis na memória.",
+    "municipio": "Busca do município na UF informada. Se não houver igualdade, a API procura até três municípios candidatos.",
+    "sqlite_exato": "Consulta ao SQLite para encontrar logradouros com a mesma grafia normalizada da entrada.",
+    "sqlite_catalogo": "Leitura do catálogo de logradouros do município no SQLite para a busca aproximada.",
+    "tfidf_municipal": "Leitura e montagem da matriz TF-IDF dos logradouros do município candidato.",
+    "tfidf": "Comparação de sequências de caracteres com TF-IDF para selecionar os nomes de rua mais parecidos.",
+    "minilm": "O MiniLM transforma o logradouro informado em um vetor, reutilizado entre os municípios candidatos.",
+    "vetores": "Leitura dos vetores dos logradouros de referência que serão comparados com a entrada.",
+    "similaridade": "Cálculo da similaridade entre o vetor da entrada e os vetores dos logradouros de referência.",
+    "arquivo_finalistas": "Leitura dos dados dos logradouros selecionados no arquivo do município.",
+    "sqlite_finalistas": "Leitura dos dados dos logradouros selecionados no SQLite.",
+    "sqlite_localizacoes": "Busca no SQLite das localidades e dos CEPs associados aos logradouros selecionados.",
+    "artefato_localizacoes": "Leitura das localidades e dos CEPs em um arquivo preparado para acelerar a consulta.",
+    "atributos": "Cálculo das características usadas para ordenar os candidatos, como semelhança do nome e concordância de bairro e CEP.",
+    "api": "Tempo total dentro da API. Já inclui as etapas anteriores e exclui o trânsito pela rede até o Streamlit.",
+}
+
+
 def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
     successful = [r for r in replies if r.ok]
     timed = [r for r in replies if r.attempts]
@@ -109,7 +129,12 @@ def show_replies(replies, payload=None, endpoint="/v1/padronizar"):
             rows = ""
             for stage in stages:
                 values = "".join(f"<td>{r.stages().get(stage, '—')}</td>" for r in timed)
-                rows += f"<tr><td>{escape(stage)}</td>{values}</tr>"
+                help_text = escape(STAGE_HELP.get(stage, "Tempo informado pela API para esta etapa."))
+                rows += (
+                    f'<tr><th scope="row" tabindex="0" aria-describedby="tempo-{escape(stage)}">'
+                    f'{escape(stage)} <span aria-hidden="true">ⓘ</span>'
+                    f'<span role="tooltip" id="tempo-{escape(stage)}">{help_text}</span></th>{values}</tr>'
+                )
             details = (
                 f"<details><summary>Tempos por etapa</summary><table><thead><tr><th>Etapa</th>{headers}"
                 f"</tr></thead><tbody>{rows}</tbody></table>"
@@ -180,7 +205,14 @@ st.html("""
 [data-testid="stMainBlockContainer"] h1 {font-size:1.6rem; padding:0}
 [data-testid="stForm"] {padding:.45rem 1rem}
 .tempos {font-size:.9rem}
-.tempos span {float:left; margin:.3rem 1rem .4rem 0}
+.tempos > span {float:left; margin:.3rem 1rem .4rem 0}
+.tempos tbody tr {cursor:help}
+.tempos tbody th {position:relative; font-weight:400}
+.tempos tbody th:focus-visible {outline:2px solid #3387bc}
+.tempos [role="tooltip"] {display:none; position:absolute; z-index:5; left:0; bottom:100%;
+ width:min(22rem,85vw); background:#15354a; color:white; padding:.6rem .8rem; border-radius:7px;
+ font-size:.88rem; line-height:1.4; white-space:normal; box-shadow:0 3px 12px #0003}
+.tempos tbody tr:hover [role="tooltip"], .tempos tbody th:focus-visible [role="tooltip"] {display:block}
 .tempos summary {cursor:pointer; display:inline-block; border:1px solid #8095a6; border-radius:7px; padding:.25rem .65rem}
 .tempos details table {clear:both; margin:.5rem 0; font-variant-numeric:tabular-nums}
 .tempos table :is(td,th) {padding:.18rem .75rem; text-align:right}

@@ -141,7 +141,11 @@ def test_streamlit_comparison(ui, monkeypatch, client):
     app.text_input[2].set_value("Rua Barsil")
     app.button[0].click().run()
     assert not app.exception and len(app.subheader) == 2
-    assert any("Tempos por etapa" in node.proto.body and "<th>Etapa</th>" in node.proto.body for node in app.get("html"))
+    timing = next(node.proto.body for node in app.get("html") if "Tempos por etapa" in node.proto.body)
+    assert "<th>Etapa</th>" in timing
+    assert 'aria-describedby="tempo-api"' in timing
+    assert 'role="tooltip" id="tempo-api"' in timing
+    assert "Tempo total dentro da API" in timing
     tables = [node.proto.body for node in app.get("html") if 'class="cnefe"' in node.proto.body]
     assert len(tables) == 2
     for table in tables:
